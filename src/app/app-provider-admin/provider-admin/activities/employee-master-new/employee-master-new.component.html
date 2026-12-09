@@ -204,9 +204,9 @@
     class="create-user-form"
     style="margin: 35px 10px 0px 10px"
   >
-    <!-- Create only. Ticking it picks External User and shows the
+    <!-- Ticking it (on create) picks External User and shows the
          specialist fields under User Details. -->
-    <div class="clinical-specialist-toggle" *ngIf="!editMode">
+    <div class="clinical-specialist-toggle">
       <mat-checkbox
         color="primary"
         [(ngModel)]="isClinicalSpecialist"
