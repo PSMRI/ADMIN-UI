@@ -959,7 +959,7 @@ export class EmployeeMasterNewComponent implements OnInit {
 
   /** Ticking picks External User, as the radio would. */
   onClinicalSpecialistChange() {
-    if (this.isClinicalSpecialist && !this.userType) {
+    if (!this.editMode && this.isClinicalSpecialist && !this.userType) {
       this.userType = true;
       this.changeUserType(true);
     }
@@ -1452,6 +1452,12 @@ export class EmployeeMasterNewComponent implements OnInit {
     this.selfPanNo = null;
     console.log('data', data);
     this.isExternal = data.isExternal;
+    this.isClinicalSpecialist = !!data.isClinicianSpecialist;
+    this.whatsAppNo = data.whatsAppNo;
+    this.specialistType = data.specialistType;
+    this.registrationNo = data.registrationNo;
+    this.placeOfWork = data.placeOfWork;
+    this.specialisation = data.specialisation;
     if (data.stateID !== null && data.stateID) {
       this.currentState = data.stateID;
       this.getCurrentDistricts(this.currentState);
@@ -1635,6 +1641,14 @@ export class EmployeeMasterNewComponent implements OnInit {
       modifiedBy: this.createdBy,
       cityID: 1,
       isExternal: this.isExternal,
+      isClinicianSpecialist: this.isClinicalSpecialist,
+      ...(this.isClinicalSpecialist && {
+        whatsAppNo: userCreationFormValue.whatsAppNo,
+        specialistType: userCreationFormValue.specialistType,
+        registrationNo: normaliseMciNmc(userCreationFormValue.registrationNo),
+        placeOfWork: trimOrNull(userCreationFormValue.placeOfWork),
+        specialisation: trimOrNull(userCreationFormValue.specialisation),
+      }),
     };
 
     console.log('Data to be update', update_tempObj);
