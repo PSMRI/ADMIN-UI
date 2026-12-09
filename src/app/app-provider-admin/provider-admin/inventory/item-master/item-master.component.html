@@ -404,6 +404,18 @@
         </mat-form-field>
       </div>
       <div class="col-3 m-t-25">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Min Stock (low stock alert)</mat-label>
+          <input
+            matInput
+            type="number"
+            min="0"
+            [(ngModel)]="minStock"
+            name="minStock"
+          />
+        </mat-form-field>
+      </div>
+      <div class="col-3 m-t-25">
         <mat-form-field [style.width]="'100%'" class="hide_underline">
           <!-- <input matInput style="display: none" /> -->
           <mat-label>UOM</mat-label>
@@ -774,7 +786,6 @@
             minlength="1"
             maxlength="100"
             #itemName="ngModel"
-            disabled="true"
             required
           />
         </mat-form-field>
@@ -833,11 +844,22 @@
             matInput
             [(ngModel)]="edit_Strength"
             name="strength"
-            disabled="true"
             #itemStrength="ngModel"
             minlength="1"
             maxlength="10"
             required
+          />
+        </mat-form-field>
+      </div>
+      <div class="col-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Min Stock (low stock alert)</mat-label>
+          <input
+            matInput
+            type="number"
+            min="0"
+            [(ngModel)]="edit_MinStock"
+            name="minStock"
           />
         </mat-form-field>
       </div>
@@ -848,7 +870,6 @@
           <mat-select
             [(ngModel)]="edit_Uom"
             name="uom"
-            disabled="true"
             required
           >
             <mat-option *ngFor="let item of edit_measures" [value]="item.uOMID">
@@ -893,7 +914,6 @@
           <mat-select
             [(ngModel)]="edit_Dose"
             name="dose"
-            disabled="true"
             required
           >
             <mat-option
@@ -1010,6 +1030,7 @@
         mat-raised-button
         color="accent"
         class="pull-right mat_green"
+        [disabled]="editItemCreationForm.invalid"
         (click)="updateItem(editItemCreationForm.value)"
       >
         Update
