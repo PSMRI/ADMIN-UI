@@ -187,7 +187,14 @@
     <mat-menu #stockMenu="matMenu">
       <button
         mat-menu-item
-        *ngFor="let screen of stockScreens"
+        *ngFor="let screen of menuStockScreens"
+        (click)="show(screen.id)"
+      >
+        {{ screen.title }}
+      </button>
+      <button
+        mat-menu-item
+        *ngFor="let screen of menuStockRegisterScreens"
         (click)="show(screen.id)"
       >
         {{ screen.title }}
@@ -215,6 +222,7 @@
       <button mat-menu-item (click)="show('51')">
         Van/Parking Place to Store Mapping
       </button>
+      <button mat-menu-item (click)="show('52')">Assets Master</button>
     </mat-menu>
     <mat-menu #facilityHierarchyMenu="matMenu">
       <button mat-menu-item (click)="show('78')">Facility Type Master</button>
@@ -232,6 +240,10 @@
           *ngIf="stockScreen as screen"
           [screen]="screen"
         ></app-stock-movement>
+        <app-stock-register
+          *ngIf="stockRegisterScreen as screen"
+          [screen]="screen"
+        ></app-stock-register>
         <app-location-serviceline-mapping
           *ngSwitchCase="1"
         ></app-location-serviceline-mapping>
@@ -404,6 +416,7 @@
         <app-add-questionnaire *ngSwitchCase="64"></app-add-questionnaire>
         <app-map-snommed-ctcode *ngSwitchCase="65"></app-map-snommed-ctcode>
         <app-email-configuration *ngSwitchCase="53"></app-email-configuration>
+        <app-asset-list *ngSwitchCase="52"></app-asset-list>
 
       </div>
     </div>

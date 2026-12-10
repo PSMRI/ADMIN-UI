@@ -110,6 +110,80 @@ describe('StockMovementService', () => {
     }
   });
 
+  it('loads the store of a serviceline, or of a chosen mapping', () => {
+    service.getUserStoreContext(7).subscribe();
+    let request = http.expectOne(
+      'https://amrit/admin-api/inventory/getUserStoreContext',
+    );
+    expect(request.request.body).toEqual({ providerServiceMapID: 7 });
+    request.flush({ statusCode: 200 });
+
+    service.getUserStoreContext(7, 812).subscribe();
+    request = http.expectOne(
+      'https://amrit/admin-api/inventory/getUserStoreContext',
+    );
+    expect(request.request.body).toEqual({
+      providerServiceMapID: 7,
+      usrMappingID: 812,
+    });
+    request.flush({ statusCode: 200 });
+  });
+
+  it('asks approved indents of the chosen store as query parameters', () => {
+    service.setUsrMappingID(812);
+    service
+      .getApprovedIndents({
+        status: 'Approved,Partially Approved',
+        pageNo: 1,
+        pageSize: 100,
+      })
+      .subscribe();
+    const request = http.expectOne(
+      (req) => req.url === 'https://amrit/admin-api/indent/forApproval',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('status')).toBe(
+      'Approved,Partially Approved',
+    );
+    expect(request.request.params.get('usrMappingId')).toBe('812');
+    request.flush({ statusCode: 200, data: { rows: [] } });
+  });
+
+  it('posts receipts, store stock and the consumption report with the mapping', () => {
+    service.setUsrMappingID(812);
+    service.getReceiptsByTransfer(4410).subscribe();
+    service.getStoreStockSummary({ itemClass: 'Medicines' }).subscribe();
+    service.getConsumptionReport({ fromDate: '2026-11-01' }).subscribe();
+
+    const receipts = http.expectOne(
+      'https://amrit/admin-api/inventory/receipt/getByTransfer',
+    );
+    expect(receipts.request.body).toEqual({
+      transferID: 4410,
+      usrMappingID: 812,
+    });
+    receipts.flush({ statusCode: 200 });
+
+    const stock = http.expectOne(
+      'https://amrit/admin-api/inventory/stock/summary',
+    );
+    expect(stock.request.body).toEqual({
+      itemClass: 'Medicines',
+      usrMappingID: 812,
+    });
+    stock.flush({ statusCode: 200 });
+
+    // The report lives under /inventoryReport, not /inventory.
+    const report = http.expectOne(
+      'https://amrit/admin-api/inventoryReport/consumption',
+    );
+    expect(report.request.body).toEqual({
+      fromDate: '2026-11-01',
+      usrMappingID: 812,
+    });
+    report.flush({ statusCode: 200 });
+  });
+
   it('downloads the receipt template as a file', () => {
     service.downloadReceiptTemplate(71).subscribe();
     const request = http.expectOne(

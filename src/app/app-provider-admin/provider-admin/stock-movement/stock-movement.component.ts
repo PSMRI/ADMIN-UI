@@ -19,7 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
 import { formatDate, formatNumber } from '@angular/common';
 import { NgForm } from '@angular/forms';
 import {
@@ -27,14 +27,18 @@ import {
   MAT_DATE_LOCALE,
   NativeDateAdapter,
 } from '@angular/material/core';
-import { forkJoin, Observable } from 'rxjs';
+import { forkJoin, Observable, of, Subject, Subscription } from 'rxjs';
+import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
 import { ConfirmationDialogsService } from 'src/app/core/services/dialog/confirmation.service';
 import { dataService } from 'src/app/core/services/dataService/data.service';
 import { CommonServices } from 'src/app/core/services/inventory-services/commonServices';
+import { IndentService } from 'src/app/core/services/inventory-services/indent.service';
 import { StockMovementService } from 'src/app/core/services/inventory-services/stock-movement.service';
 import {
   ApiLevel,
   ApiResponse,
+  CampIssueSummary,
+  DestinationLevel,
   DiscrepancyReason,
   ItemBatch,
   ItemClass,
@@ -54,6 +58,8 @@ import {
   StockLevel,
   StockScreen,
 } from './stock-movement.config';
+import { printSection } from './stock-print';
+import { storeChoices } from './stock-store';
 
 type FieldValue = string | number | boolean | Date | null;
 type FormValues = Record<string, FieldValue>;
@@ -61,16 +67,47 @@ type FormValues = Record<string, FieldValue>;
 const DEFAULT_ERROR = 'Something went wrong. Please try again.';
 const RECEIPT_MANUAL = 'Enter manually';
 const RECEIPT_UPLOAD = 'Upload document';
-/** Country is India, as on the Zone and Van Master screens. */
-const COUNTRY_ID_INDIA = 1;
 
-const SERVICE_SELECTION_SCREENS: string[] = ['stock-entry', 'transfer'];
+/**
+ * Screens that start with Serviceline → State: stock is kept per serviceline
+ * (MMU, StopTB…), so a user mapped to more than one works on the chosen store.
+ */
+const SERVICE_SELECTION_SCREENS: string[] = [
+  'stock-entry',
+  'transfer',
+  'receipt',
+  'local-purchase',
+  'issue-to-camp',
+];
+
+/** Indents that the level above has approved and may still be transferred against. */
+const OPEN_INDENT_STATUSES = 'Approved,Partially Approved';
+
+/** An approved indent line that still has quantity to transfer. */
+interface IndentLine {
+  indentItemID: number;
+  itemID: number;
+  itemName: string;
+  approvedQty: number;
+  fulfilledQty: number;
+  pendingQty: number;
+}
+
+/** L5 returns at most 500 items, so the Item box searches the API as the user types. */
+const ITEM_SEARCH_MIN_LENGTH = 2;
+const ITEM_SEARCH_DELAY_MS = 300;
 
 type LocationKey = 'state' | 'district' | 'block';
 const LOCATION_LEVEL: Record<LocationKey, string> = {
   state: 'State',
   district: 'District',
   block: 'Block / TU',
+};
+/** getTransferDestinations (L7) level of each destination dropdown. */
+const DESTINATION_LEVEL: Record<LocationKey, DestinationLevel> = {
+  state: 'State',
+  district: 'District',
+  block: 'Block',
 };
 
 @Component({
@@ -88,7 +125,7 @@ const LOCATION_LEVEL: Record<LocationKey, string> = {
     },
   ],
 })
-export class StockMovementComponent implements OnChanges {
+export class StockMovementComponent implements OnChanges, OnDestroy {
   @Input() screen!: StockScreen;
 
   readonly today = this.startOfDay(new Date());
@@ -106,6 +143,11 @@ export class StockMovementComponent implements OnChanges {
   contextLoading = false;
   /** Which mapping the loaded context is for: 'default' or a providerServiceMapID. */
   private contextScope: number | 'default' | null = null;
+  /** Why the store could not be loaded (L1 errorMessage, e.g. 403 or 5000). */
+  contextError = '';
+  /** Stores of the chosen serviceline when the user has more than one there. */
+  storeOptions: SelectOption[] = [];
+  usrMappingID: number | null = null;
 
   /** Serviceline → State selection (Stock Entry), as on the other inventory screens. */
   serviceLines: any[] = [];
@@ -120,14 +162,34 @@ export class StockMovementComponent implements OnChanges {
 
   /** Cached dropdown options, keyed by field key (or "batch-<itemID>"). */
   options: Record<string, SelectOption[]> = {};
+  /** Items of the screen's class seen so far: the first L5 page plus every search. */
   private items: StockItem[] = [];
+  /** First L5 page (no search text), shown when the Item box is empty. */
+  private firstItemPage: SelectOption[] = [];
+  /** Options under the Item box: the first page, or the last search. */
+  itemResults: SelectOption[] = [];
+  /** Indent items outside the first page are being looked up by name. */
+  private checkingIndentItems = false;
+  private readonly itemSearch$ = new Subject<string>();
+  private readonly itemSearchSubscription: Subscription;
   private batches: Record<number, ItemBatch[]> = {};
   private files: Record<string, File | null> = {};
   private loadVersion = 0;
 
+  /** Open lines of the indent chosen on Transfer (empty = push transfer). */
+  indentLines: IndentLine[] = [];
+  private approvedIndents: any[] = [];
+  /** Destination dropdowns loaded from L7 (an empty list = no store there). */
+  private destinationsLoaded: Partial<Record<LocationKey, boolean>> = {};
+
   /** Transfer receipt of the last saved transfer, for printing (TR4). */
   transferReceipt: TransferReceipt | null = null;
   myPurchases: LocalPurchaseSummary[] = [];
+  /** Issue to Camp: recent issues (IC3) and a later return being recorded (IC2). */
+  campIssues: CampIssueSummary[] = [];
+  returnIssue: CampIssueSummary | null = null;
+  returnTotals: Record<number, number | null> = {};
+  savingReturn = false;
   pendingApprovals: LocalPurchaseSummary[] = [];
   approval: LocalPurchaseDetail | null = null;
   approvalForm: FormValues = {};
@@ -135,9 +197,38 @@ export class StockMovementComponent implements OnChanges {
   constructor(
     private alertService: ConfirmationDialogsService,
     private stockService: StockMovementService,
+    private indentService: IndentService,
     public commonservice: CommonServices,
     public commonDataService: dataService,
-  ) {}
+  ) {
+    this.itemSearchSubscription = this.itemSearch$
+      .pipe(
+        debounceTime(ITEM_SEARCH_DELAY_MS),
+        switchMap((text) => {
+          const version = this.loadVersion;
+          const search = text.trim();
+          if (search.length < ITEM_SEARCH_MIN_LENGTH) {
+            return of({ version, items: null, firstPage: true });
+          }
+          return this.fetchItems(search).pipe(
+            map((items) => ({ version, items, firstPage: false })),
+          );
+        }),
+      )
+      .subscribe(({ version, items, firstPage }) => {
+        if (version !== this.loadVersion) return;
+        if (firstPage) {
+          this.itemResults = this.firstItemPage;
+        } else if (items) {
+          this.rememberItems(items);
+          this.itemResults = items.map((item) => this.toItemOption(item));
+        }
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.itemSearchSubscription.unsubscribe();
+  }
 
   ngOnChanges(): void {
     this.loadVersion++;
@@ -208,6 +299,19 @@ export class StockMovementComponent implements OnChanges {
     });
   }
 
+  /** A user with more than one store in the serviceline picks one (L1 with usrMappingID). */
+  selectStore(usrMappingID: number | null): void {
+    this.confirmSelectionChange(() => {
+      const options = this.storeOptions;
+      this.clearContext();
+      this.storeOptions = options;
+      this.usrMappingID = usrMappingID;
+      if (usrMappingID) {
+        this.loadContext(this.providerServiceMapID, usrMappingID);
+      }
+    });
+  }
+
   /** The State chosen with the Serviceline (has stateID and stateName). */
   get selectedState(): any {
     return this.states.find(
@@ -243,11 +347,14 @@ export class StockMovementComponent implements OnChanges {
           // Put the dropdowns back to the current selection.
           const serviceline = this.serviceline;
           const providerServiceMapID = this.providerServiceMapID;
+          const usrMappingID = this.usrMappingID;
           this.serviceline = null;
           this.providerServiceMapID = null;
+          this.usrMappingID = null;
           setTimeout(() => {
             this.serviceline = serviceline;
             this.providerServiceMapID = providerServiceMapID;
+            this.usrMappingID = usrMappingID;
           });
         }
       });
@@ -261,26 +368,77 @@ export class StockMovementComponent implements OnChanges {
     this.level = null;
     this.contextLoaded = false;
     this.contextScope = null;
+    this.contextError = '';
+    this.storeOptions = [];
+    this.usrMappingID = null;
     this.stockService.setUsrMappingID(null);
   }
 
-  private loadContext(providerServiceMapID: number | null): void {
+  /**
+   * L1. 403: no store of this serviceline is mapped to the user. 5000 with a
+   * Serviceline → State chosen: more than one store there, so the user picks
+   * one and L1 is called again with its usrMappingID. The message is shown
+   * on the screen as the API wrote it.
+   */
+  private loadContext(
+    providerServiceMapID: number | null,
+    usrMappingID: number | null = null,
+  ): void {
+    const version = this.loadVersion;
     this.contextLoading = true;
-    this.call(
-      this.stockService.getUserStoreContext(providerServiceMapID),
-      (context) => {
-        this.context = context;
-        this.level = this.toStockLevel(context.level);
-        this.stockService.setUsrMappingID(context.usrMappingID ?? null);
-        this.contextScope = providerServiceMapID ?? 'default';
-        this.contextLoaded = true;
-        this.startScreen();
-      },
-      () => {
-        this.contextLoading = false;
-        this.contextLoaded = true;
-      },
-    );
+    this.stockService
+      .getUserStoreContext(providerServiceMapID, usrMappingID)
+      .subscribe(
+        (response) => {
+          if (version !== this.loadVersion) return;
+          this.contextLoading = false;
+          this.contextLoaded = true;
+          if (response?.statusCode === 200 && response.data) {
+            const context = response.data;
+            this.context = context;
+            this.level = this.toStockLevel(context.level);
+            this.stockService.setUsrMappingID(context.usrMappingID ?? null);
+            this.contextScope = providerServiceMapID ?? 'default';
+            this.startScreen();
+            return;
+          }
+          this.contextError = response?.errorMessage || '';
+          if (
+            response?.statusCode === 5000 &&
+            providerServiceMapID &&
+            !usrMappingID
+          ) {
+            this.loadStoreOptions();
+          }
+        },
+        () => {
+          if (version !== this.loadVersion) return;
+          this.contextLoading = false;
+          this.contextLoaded = true;
+        },
+      );
+  }
+
+  /** Stores of the chosen serviceline and state that the user is mapped to. */
+  private loadStoreOptions(): void {
+    const version = this.loadVersion;
+    const serviceID = this.serviceline?.serviceID;
+    this.indentService
+      .getAdminHierarchy(this.commonDataService.uid, serviceID)
+      .subscribe(
+        (response: any) => {
+          if (version !== this.loadVersion) return;
+          this.storeOptions =
+            response?.statusCode === 200
+              ? storeChoices(
+                  response.data,
+                  serviceID,
+                  this.selectedState?.stateID,
+                )
+              : [];
+        },
+        () => undefined,
+      );
   }
 
   get canViewPrice(): boolean {
@@ -308,7 +466,13 @@ export class StockMovementComponent implements OnChanges {
   get blockedMessage(): string {
     if (!this.contextLoaded) return '';
     if (!this.context) {
-      return 'Your Inventory store could not be loaded. Please try again.';
+      if (this.storeOptions.length) {
+        return 'You have more than one store in this serviceline. Select the store to work on.';
+      }
+      return (
+        this.contextError ||
+        'Your Inventory store could not be loaded. Please try again.'
+      );
     }
     if (!this.context.storeID) {
       return 'Your user is not mapped to an Inventory store. Ask your admin to add a Work Location Mapping.';
@@ -331,6 +495,7 @@ export class StockMovementComponent implements OnChanges {
       case 'transfer':
         this.loadTransferInfo();
         this.loadFirstDestinations();
+        this.loadApprovedIndents();
         this.loadItems();
         break;
       case 'receipt':
@@ -347,6 +512,7 @@ export class StockMovementComponent implements OnChanges {
       case 'issue-to-camp':
         this.loadCamps();
         this.loadItems();
+        this.loadCampIssues();
         break;
     }
   }
@@ -379,6 +545,8 @@ export class StockMovementComponent implements OnChanges {
       tested: 0,
     };
     this.lines = this.screen.id === 'receipt' ? [] : [{}];
+    this.indentLines = [];
+    this.checkingIndentItems = false;
     this.files = {};
     this.fileInputVersion++;
     for (const field of stockFields[this.screen.id]) {
@@ -414,6 +582,8 @@ export class StockMovementComponent implements OnChanges {
             );
           case 'destination':
             return !!this.values['destination'];
+          case 'indentStore':
+            return !!this.values['indentStore'];
           default:
             return !field.price || this.canViewPrice;
         }
@@ -448,8 +618,9 @@ export class StockMovementComponent implements OnChanges {
     return field.key;
   }
 
-  /** Item and batch dropdowns get a wider column for their longer labels. */
+  /** Item and batch get a wider column for their longer labels (name · code · strength · form). */
   lineColumn(field: StockField): string {
+    if (field.type === 'search') return 'col-xs-12 col-sm-12 col-md-6 col-lg-4';
     return field.type === 'select'
       ? 'col-xs-12 col-sm-6 col-md-4 col-lg-3'
       : 'col-xs-12 col-sm-6 col-md-4 col-lg-2';
@@ -464,7 +635,7 @@ export class StockMovementComponent implements OnChanges {
     const item: StockField = {
       key: 'item',
       label: 'Item',
-      type: 'select',
+      type: 'search',
       required: true,
     };
     const batch: StockField = {
@@ -491,7 +662,27 @@ export class StockMovementComponent implements OnChanges {
     };
     switch (this.screen.id) {
       case 'stock-entry':
-        return [item, quantity('qty', 'Quantity'), price, batch, expiry];
+        // BRD 3.2: Consumables take Per Item Cost "auto (line amount ÷
+        // quantity) or entered"; Medicines take Unit Cost Price.
+        return medicines
+          ? [
+              item,
+              quantity('qty', 'Quantity'),
+              { ...price, label: 'Unit Cost Price' },
+              batch,
+              expiry,
+            ]
+          : [
+              item,
+              quantity('qty', 'Quantity'),
+              {
+                ...quantity('amount', 'Line Amount (optional)', 0),
+                required: false,
+              },
+              { ...price, label: 'Per Item Cost' },
+              batch,
+              expiry,
+            ];
       case 'transfer':
         return [
           item,
@@ -501,6 +692,15 @@ export class StockMovementComponent implements OnChanges {
           { ...expiry, readOnly: true, required: false },
           ...(this.canViewPrice
             ? [{ ...price, readOnly: true, required: false }]
+            : []),
+          ...(this.indentLines.length
+            ? [
+                {
+                  key: 'indentPending',
+                  label: 'Indent Pending',
+                  readOnly: true,
+                },
+              ]
             : []),
         ];
       case 'local-purchase':
@@ -531,7 +731,62 @@ export class StockMovementComponent implements OnChanges {
     return this.options[field.key] ?? [];
   }
 
+  /**
+   * Options under a line's Item box. Against an indent only its open items
+   * can be transferred, filtered by what the user typed; otherwise the last
+   * L5 search (or the first page when the box is empty).
+   */
+  itemOptionsFor(row: FormValues): SelectOption[] {
+    if (!this.indentLines.length) return this.itemResults;
+    const typed = row['item']
+      ? ''
+      : String(row['itemSearch'] ?? '')
+          .trim()
+          .toLowerCase();
+    return this.indentLines
+      .map((line) => this.items.find((item) => item.itemID === line.itemID))
+      .filter((item): item is StockItem => !!item)
+      .map((item) => this.toItemOption(item))
+      .filter((option) => !typed || option.label.toLowerCase().includes(typed));
+  }
+
+  /** The user typed in an Item box: a changed text drops the chosen item. */
+  searchItem(row: FormValues, text: string | number | null): void {
+    // Choosing an option first writes its value (the item ID); optionSelected
+    // then sets the item and its label (selectItem).
+    if (typeof text !== 'string') return;
+    if (row['item'] && text !== this.itemLabel(Number(row['item']))) {
+      this.selectItem(row, null);
+    }
+    row['itemSearch'] = text;
+    if (!this.indentLines.length) this.itemSearch$.next(text);
+  }
+
+  /** Opening an Item box shows the options for its own text. */
+  focusItem(row: FormValues): void {
+    if (this.indentLines.length) return;
+    const text = row['item'] ? '' : String(row['itemSearch'] ?? '');
+    if (text.trim().length < ITEM_SEARCH_MIN_LENGTH) {
+      this.itemResults = this.firstItemPage;
+    } else {
+      this.itemSearch$.next(text);
+    }
+  }
+
+  /** What the Item box shows for a chosen option. */
+  readonly displayItem = (value: string | number | null): string =>
+    typeof value === 'number' ? this.itemLabel(value) : value ?? '';
+
+  itemLabel(itemID: number | null): string {
+    const item = this.items.find((candidate) => candidate.itemID === itemID);
+    return item ? this.toItemOption(item).label : '';
+  }
+
   setValue(key: string, value: FieldValue): void {
+    if (key === 'indent') {
+      this.changeIndent(value === null ? null : Number(value));
+      return;
+    }
     this.values[key] = value;
     switch (key) {
       case 'itemClass':
@@ -583,6 +838,7 @@ export class StockMovementComponent implements OnChanges {
 
   selectItem(line: FormValues, itemID: number | null): void {
     line['item'] = itemID;
+    line['itemSearch'] = itemID ? this.itemLabel(itemID) : '';
     line['batch'] = null;
     line['expiry'] = null;
     line['stock'] = null;
@@ -653,41 +909,79 @@ export class StockMovementComponent implements OnChanges {
     );
   }
 
-  /** L5. Issue to Camp has no item class, so it lists both classes. */
+  /**
+   * L5, first page (no search text). Issue to Camp has no item class, so it
+   * lists both classes. L5 returns at most 500 items: the rest are found by
+   * typing in the Item box (searchItem).
+   */
   private loadItems(): void {
+    this.items = [];
+    this.firstItemPage = [];
+    this.itemResults = [];
+    const version = this.loadVersion;
+    this.fetchItems().subscribe((items) => {
+      if (version !== this.loadVersion || !items) return;
+      this.rememberItems(items);
+      this.firstItemPage = items.map((item) => this.toItemOption(item));
+      this.itemResults = this.firstItemPage;
+      // Item class changed while an indent is chosen: refill its lines.
+      if (this.indentLines.length) this.loadIndentItems();
+    });
+  }
+
+  /** L5 for the screen's item class(es); null when a call failed (the error is shown). */
+  private fetchItems(searchText?: string): Observable<StockItem[] | null> {
     const onlyInStock =
       this.screen.id === 'transfer' || this.screen.id === 'issue-to-camp';
     const classes: ItemClass[] =
       this.screen.id === 'issue-to-camp'
         ? ['Consumables', 'Medicines']
         : [this.values['itemClass'] as ItemClass];
-    this.options['item'] = [];
-    const version = this.loadVersion;
-    forkJoin(
+    return forkJoin(
       classes.map((itemClass) =>
-        this.stockService.getItemsByClass(itemClass, onlyInStock),
+        searchText === undefined
+          ? this.stockService.getItemsByClass(itemClass, onlyInStock)
+          : this.stockService.getItemsByClass(
+              itemClass,
+              onlyInStock,
+              searchText,
+            ),
       ),
-    ).subscribe(
-      (responses) => {
-        if (version !== this.loadVersion) return;
+    ).pipe(
+      map((responses) => {
         const failed = responses.find((r) => r?.statusCode !== 200);
         if (failed) {
           this.alertService.alert(
             failed?.errorMessage || DEFAULT_ERROR,
             'error',
           );
-          return;
+          return null;
         }
-        this.items = responses.flatMap((r) => r.data);
-        this.options['item'] = this.items.map((item) => ({
-          value: item.itemID,
-          label: [item.itemName, item.strength, item.uomName]
-            .filter((part) => !!part)
-            .join(' · '),
-        }));
-      },
-      () => undefined,
+        return responses.flatMap((r) => r.data ?? []);
+      }),
+      catchError(() => of(null)),
     );
+  }
+
+  private rememberItems(items: StockItem[]): void {
+    for (const item of items) {
+      if (!this.items.some((known) => known.itemID === item.itemID)) {
+        this.items.push(item);
+      }
+    }
+  }
+
+  /** Name · code · strength UOM · form: the code tells same-named items apart. */
+  private toItemOption(item: StockItem): SelectOption {
+    const strength = [item.strength, item.uomName]
+      .filter((part) => !!part)
+      .join(' ');
+    return {
+      value: item.itemID,
+      label: [item.itemName?.trim(), item.itemCode, strength, item.itemForm]
+        .filter((part) => !!part)
+        .join(' · '),
+    };
   }
 
   private loadBatches(itemID: number): void {
@@ -709,12 +1003,285 @@ export class StockMovementComponent implements OnChanges {
     });
   }
 
+  // ---- Transfer against an approved indent (BRD 3.3, 3.4; Indent API) ----
+
   /**
-   * Destination dropdowns come from the location master: State → District
-   * (by stateID) → Block / TU (by districtID). National may stop at any of
-   * the three; State picks one of its districts; District one of its blocks.
+   * Indents raised to this store that the store has approved (fully or in
+   * part). Assets are not moved by Stock Transfer, so asset indents are left
+   * out. The list is optional: a transfer can always be pushed without one.
+   */
+  private loadApprovedIndents(): void {
+    this.approvedIndents = [];
+    this.options['indent'] = [];
+    const version = this.loadVersion;
+    this.stockService
+      .getApprovedIndents({
+        status: OPEN_INDENT_STATUSES,
+        pageNo: 1,
+        pageSize: 100,
+      })
+      .subscribe(
+        (response: any) => {
+          if (version !== this.loadVersion) return;
+          if (response?.statusCode !== 200) {
+            this.alertService.alert(
+              (response?.errorMessage ||
+                'Approved indents could not be loaded.') +
+                ' You can still make a transfer without an indent.',
+              'error',
+            );
+            return;
+          }
+          // The list comes as an array, or as a page { rows }.
+          const rows: any[] = Array.isArray(response.data)
+            ? response.data
+            : Array.isArray(response.data?.rows)
+              ? response.data.rows
+              : [];
+          this.approvedIndents = rows.filter(
+            (row) =>
+              row?.indentType !== 'ASSETS' && this.isIndentFromDestination(row),
+          );
+          this.options['indent'] = this.approvedIndents.map((row) => ({
+            value: Number(row.indentId),
+            label: [row.indentNumber, row.fromStoreName, row.status]
+              .filter((part) => !!part)
+              .join(' · '),
+          }));
+        },
+        () => undefined,
+      );
+  }
+
+  /**
+   * National's destination state is the State chosen at the top, so only
+   * indents raised from that state can go on this transfer.
+   */
+  private isIndentFromDestination(row: any): boolean {
+    const stateID = this.selectedState?.stateID;
+    return (
+      this.level !== 'National' ||
+      !this.needsServiceSelection ||
+      !stateID ||
+      !this.hasValue(row?.fromStateID) ||
+      Number(row.fromStateID) === Number(stateID)
+    );
+  }
+
+  /** Choosing another indent replaces the item lines, so ask first if items were entered. */
+  private changeIndent(indentID: number | null): void {
+    const previous = (this.values['indent'] as number | null) ?? null;
+    this.values['indent'] = indentID;
+    if (!this.lines.some((line) => !!line['item'])) {
+      this.selectIndent(indentID);
+      return;
+    }
+    this.alertService
+      .confirm(
+        'Confirm',
+        'Changing the indent replaces the item lines. Do you want to continue?',
+      )
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.selectIndent(indentID);
+        } else {
+          // Put the dropdown back to the current indent.
+          this.values['indent'] = null;
+          setTimeout(() => (this.values['indent'] = previous));
+        }
+      });
+  }
+
+  private selectIndent(indentID: number | null): void {
+    this.indentLines = [];
+    this.checkingIndentItems = false;
+    this.lines = [{}];
+    const row = this.approvedIndents.find(
+      (r) => Number(r.indentId) === indentID,
+    );
+    this.values['indentStore'] = row?.fromStoreName ?? null;
+    if (!indentID) return;
+    this.applyIndentDestination(row);
+    this.call(this.indentService.getIndent(indentID), (indent: any) => {
+      if (this.values['indent'] !== indentID) return;
+      this.values['indentStore'] =
+        indent?.fromStoreName ?? this.values['indentStore'];
+      this.indentLines = (Array.isArray(indent?.items) ? indent.items : [])
+        .filter((line: any) => line?.lineType !== 'ASSET')
+        .map((line: any) => {
+          const approvedQty = Number(line.approvedQty ?? 0);
+          const fulfilledQty = Number(line.fulfilledQty ?? 0);
+          return {
+            indentItemID: Number(line.indentItemId),
+            itemID: Number(line.itemId),
+            itemName: line.itemName ?? '',
+            approvedQty,
+            fulfilledQty,
+            pendingQty: Math.max(approvedQty - fulfilledQty, 0),
+          };
+        })
+        .filter((line: IndentLine) => line.pendingQty > 0);
+      if (!this.indentLines.length) {
+        this.alertService.alert(
+          `Indent ${row?.indentNumber ?? ''} has no approved quantity left to transfer.`,
+          'info',
+        );
+        this.values['indent'] = null;
+        this.values['indentStore'] = null;
+        return;
+      }
+      this.loadIndentItems();
+    });
+  }
+
+  /** Location of the store that raised the indent (fromStateID…); null when the API did not send it. */
+  private indentLocation(row: any): Record<LocationKey, number | null> | null {
+    if (!row || !this.hasValue(row.fromStateID)) return null;
+    const id = (value: any) => (this.hasValue(value) ? Number(value) : null);
+    return {
+      state: id(row.fromStateID),
+      district: id(row.fromDistrictID),
+      block: id(row.fromBlockID),
+    };
+  }
+
+  private get selectedIndentRow(): any {
+    const indentID = this.values['indent'];
+    return this.approvedIndents.find(
+      (row) => Number(row.indentId) === Number(indentID),
+    );
+  }
+
+  /**
+   * The transfer goes to the store that raised the indent. An indent is
+   * always raised to the store one level up, so National gets State indents,
+   * State gets District indents and District gets Block / TU indents. Only
+   * the location field of that level is used: a State store also has the
+   * district it sits in, which must not turn it into a district destination.
+   */
+  private applyIndentDestination(row: any): void {
+    const location = this.indentLocation(row);
+    if (!location) return;
+    switch (this.level) {
+      case 'State':
+        this.setValue('district', location.district);
+        break;
+      case 'District':
+        this.setValue('block', location.block);
+        break;
+      case 'National':
+        // The State chosen at the top is the destination: no district or block.
+        this.values['district'] = null;
+        this.values['block'] = null;
+        this.options['block'] = [];
+        this.destinationsLoaded['block'] = false;
+        this.updateDestination();
+        break;
+    }
+  }
+
+  /** Against an indent the destination must be the store that raised it. */
+  private indentDestinationError(): string {
+    if (this.screen.id !== 'transfer' || !this.indentLines.length) return '';
+    const row = this.selectedIndentRow;
+    const location = this.indentLocation(row);
+    if (!location) return '';
+    const chosen = (key: LocationKey) =>
+      this.hasValue(this.values[key]) ? Number(this.values[key]) : null;
+    const matches =
+      this.level === 'State'
+        ? chosen('district') === location.district
+        : this.level === 'District'
+          ? chosen('block') === location.block
+          : chosen('district') === null && chosen('block') === null;
+    return matches
+      ? ''
+      : `Indent ${row?.indentNumber ?? ''} was raised by ${row?.fromStoreName ?? 'another store'}. Send the transfer to that store, or clear the indent.`;
+  }
+
+  /**
+   * Indent items that are not in the first L5 page (500 items) are looked up
+   * by name, so that every open item that is in stock gets its line.
+   */
+  private loadIndentItems(): void {
+    const missing = [
+      ...new Set(
+        this.indentLines
+          .filter(
+            (line) => !this.items.some((item) => item.itemID === line.itemID),
+          )
+          .map((line) => line.itemName.trim())
+          .filter((name) => !!name),
+      ),
+    ];
+    if (!missing.length) {
+      this.applyIndentLines();
+      return;
+    }
+    const version = this.loadVersion;
+    const indentID = this.values['indent'];
+    this.checkingIndentItems = true;
+    forkJoin(missing.map((name) => this.fetchItems(name))).subscribe(
+      (results) => {
+        if (
+          version !== this.loadVersion ||
+          this.values['indent'] !== indentID
+        ) {
+          return;
+        }
+        this.checkingIndentItems = false;
+        results.forEach((items) => items && this.rememberItems(items));
+        this.applyIndentLines();
+      },
+      () => (this.checkingIndentItems = false),
+    );
+  }
+
+  /**
+   * One line per open indent item that this store has in stock for the
+   * chosen item class, pre-filled with the pending quantity. The user picks
+   * the batch and can lower the quantity, or add a line for another batch.
+   */
+  private applyIndentLines(): void {
+    const lines: FormValues[] = [];
+    for (const indentLine of this.indentLines) {
+      if (!this.items.some((item) => item.itemID === indentLine.itemID)) {
+        continue;
+      }
+      const line: FormValues = {};
+      this.selectItem(line, indentLine.itemID);
+      line['qty'] = indentLine.pendingQty;
+      lines.push(line);
+    }
+    this.lines = lines.length ? lines : [{}];
+  }
+
+  private indentLineForItem(itemID: number): IndentLine | undefined {
+    return this.indentLines.find((line) => line.itemID === itemID);
+  }
+
+  /** Open indent items that cannot go on this transfer: not in stock, or of the other item class. */
+  get unavailableIndentItems(): IndentLine[] {
+    if (this.checkingIndentItems) return [];
+    return this.indentLines.filter(
+      (line) => !this.items.some((item) => item.itemID === line.itemID),
+    );
+  }
+
+  get unavailableIndentItemsText(): string {
+    return this.unavailableIndentItems
+      .map((line) => `${line.itemName} (pending ${line.pendingQty})`)
+      .join(', ');
+  }
+
+  /**
+   * Destination dropdowns come from L7 getTransferDestinations: only places
+   * with a store of the user's serviceline are listed. State → District (by
+   * stateID) → Block / TU (by districtID). National may stop at any of the
+   * three; State picks one of its districts; District one of its blocks.
    */
   private loadFirstDestinations(): void {
+    this.destinationsLoaded = {};
     const stateID: number | null =
       this.selectedState?.stateID ?? this.context?.stateID ?? null;
     if (this.level === 'National' && this.needsServiceSelection) {
@@ -727,12 +1294,7 @@ export class StockMovementComponent implements OnChanges {
         this.updateDestination();
       }
     } else if (this.level === 'National') {
-      this.loadLocations(
-        'state',
-        this.stockService.getStatesByCountry(COUNTRY_ID_INDIA),
-        'stateID',
-        'stateName',
-      );
+      this.loadDestinations('state', null);
     }
     if (this.level === 'State' && stateID) {
       this.loadDistricts(stateID);
@@ -743,55 +1305,63 @@ export class StockMovementComponent implements OnChanges {
   }
 
   private loadDistricts(stateID: number): void {
-    this.loadLocations(
-      'district',
-      this.stockService.getDistricts(stateID),
-      'districtID',
-      'districtName',
-    );
+    this.loadDestinations('district', stateID);
   }
 
-  private loadBlocks(districtID: number): void {
-    this.loadLocations(
-      'block',
-      this.stockService.getBlocks(districtID),
-      'blockID',
-      'blockName',
-    );
+  private loadBlocks(districtID: number, onLoaded?: () => void): void {
+    this.loadDestinations('block', districtID, onLoaded);
   }
 
-  private loadLocations(
+  private loadDestinations(
     key: LocationKey,
-    request: Observable<any>,
-    idField: string,
-    nameField: string,
+    parentID: number | null,
+    onLoaded?: () => void,
   ): void {
-    const version = this.loadVersion;
-    request.subscribe(
-      (response: any) => {
-        if (version !== this.loadVersion) return;
-        // The location APIs answer with { data: [...] } or with the list itself.
-        const list: any[] = Array.isArray(response)
-          ? response
-          : Array.isArray(response?.data)
-            ? response.data
-            : [];
-        // Blocks may come as blockID / blockName or districtBlockID / districtBlockName.
-        const block = key === 'block';
-        this.options[key] = list
-          .map((item) => ({
-            value:
-              item[idField] ?? (block ? item['districtBlockID'] : undefined),
-            label:
-              item[nameField] ??
-              (block ? item['districtBlockName'] : undefined),
-          }))
-          .filter(
-            (option) => option.value !== null && option.value !== undefined,
-          );
+    this.destinationsLoaded[key] = false;
+    this.call(
+      this.stockService.getTransferDestinations(
+        DESTINATION_LEVEL[key],
+        parentID,
+      ),
+      (destinations) => {
+        this.options[key] = (destinations ?? []).map((destination) => ({
+          value: destination.id,
+          label: destination.storeName
+            ? `${destination.name} · ${destination.storeName}`
+            : destination.name,
+        }));
+        this.destinationsLoaded[key] = true;
+        onLoaded?.();
       },
-      () => undefined,
     );
+  }
+
+  /**
+   * L7 lists only places with a store of this serviceline. An empty list at
+   * the level the user must send to means that store has not been created.
+   */
+  get destinationNote(): string {
+    if (this.screen.id !== 'transfer') return '';
+    const empty = (key: LocationKey) =>
+      !!this.destinationsLoaded[key] && !(this.options[key] ?? []).length;
+    const serviceline = this.serviceline?.serviceName ?? 'this serviceline';
+    if (this.level === 'State' && empty('district')) {
+      return `No district of your state has a ${serviceline} store yet. A store must be created before stock can be sent.`;
+    }
+    if (this.level === 'District' && empty('block')) {
+      return `No Block / TU of your district has a ${serviceline} store yet. A store must be created before stock can be sent.`;
+    }
+    if (this.level === 'National' && empty('district')) {
+      return `No district of ${this.stateName || 'this state'} has a ${serviceline} store yet. You can still send to the State store.`;
+    }
+    if (
+      this.level === 'National' &&
+      this.values['district'] &&
+      empty('block')
+    ) {
+      return `No Block / TU of this district has a ${serviceline} store yet. You can still send to the District store.`;
+    }
+    return '';
   }
 
   /** The deepest location chosen is where the stock goes. */
@@ -1050,6 +1620,10 @@ export class StockMovementComponent implements OnChanges {
           itemID: Number(line['item']),
           quantity: Number(line['qty']),
           unitCost: Number(line['cost']),
+          // A Consumables Line Amount goes as is; the API works out the unit cost.
+          ...(this.hasValue(line['amount'])
+            ? { lineAmount: Number(line['amount']) }
+            : {}),
           batchNo: this.text(line['batch']),
           expiryDate: this.toApiDate(line['expiry']),
         })),
@@ -1058,7 +1632,11 @@ export class StockMovementComponent implements OnChanges {
       (saved) =>
         `Stock entry ${saved.stockEntryNo} saved.` +
         (saved.invoiceCostMismatch
-          ? ' Note: the invoice cost differs from the item total.'
+          ? ` Note: the invoice cost (${this.formatAmount(Number(v['invoiceCost']))}) differs from the item total` +
+            (saved.totalLineAmount !== undefined &&
+            saved.totalLineAmount !== null
+              ? ` (${this.formatAmount(saved.totalLineAmount)}).`
+              : '.')
           : ''),
     );
   }
@@ -1076,20 +1654,24 @@ export class StockMovementComponent implements OnChanges {
         toDistrictID: this.level === 'District' ? null : id('district'),
         toBlockID: id('block'),
         challanNo: this.text(v['challan']),
-        indentID: null,
+        indentID: this.indentLines.length ? this.number(v['indent']) : null,
         remarks: this.text(v['remarks']),
         items: this.lines.map((line) => ({
           itemID: Number(line['item']),
           batchNo: String(line['batch']),
           quantity: Number(line['qty']),
-          indentItemID: null,
+          indentItemID:
+            this.indentLineForItem(Number(line['item']))?.indentItemID ?? null,
           remarks: null,
         })),
       }),
       form,
       (saved) => {
         this.loadTransferReceipt(saved.transferID);
-        return `Transfer ${saved.transferNo} saved and sent to ${saved.toStoreName}. Print the transfer receipt below.`;
+        const indent = saved.indentStatus
+          ? ` Indent is now ${saved.indentStatus}.`
+          : '';
+        return `Transfer ${saved.transferNo} saved and sent to ${saved.toStoreName}.${indent} Print the transfer receipt below.`;
       },
     );
   }
@@ -1226,6 +1808,111 @@ export class StockMovementComponent implements OnChanges {
     );
   }
 
+  // ---- Camp issues and later returns (IC3, IC2) ----
+
+  private loadCampIssues(): void {
+    this.call(
+      this.stockService.getCampIssueList({ pageNo: 1, pageSize: 10 }),
+      (list) => (this.campIssues = list?.items ?? []),
+    );
+  }
+
+  /** BRD 3.7: the camp brings back unused items later; returns add back to block stock. */
+  openReturn(issue: CampIssueSummary): void {
+    this.returnIssue = issue;
+    this.returnTotals = {};
+    for (const line of issue.items) {
+      this.returnTotals[line.campIssueItemID] = line.returnedQty;
+    }
+  }
+
+  closeReturn(): void {
+    this.returnIssue = null;
+    this.returnTotals = {};
+  }
+
+  canRecordReturn(issue: CampIssueSummary): boolean {
+    return issue.items.some((line) => line.returnedQty < line.quantityIssued);
+  }
+
+  /** IC2 takes the new total returned per line; it can only go up, to the issued quantity. */
+  saveReturn(): void {
+    const issue = this.returnIssue;
+    if (!issue) return;
+    const changed: { campIssueItemID: number; returnedQty: number }[] = [];
+    for (const line of issue.items) {
+      const total = this.returnTotals[line.campIssueItemID];
+      if (total === null || total === undefined || String(total) === '') {
+        this.alertService.alert(
+          `Enter the total returned for ${line.itemName}.`,
+          'error',
+        );
+        return;
+      }
+      if (Number(total) < line.returnedQty) {
+        this.alertService.alert(
+          `Returned quantity for ${line.itemName} cannot go below ${line.returnedQty}, already returned.`,
+          'error',
+        );
+        return;
+      }
+      if (Number(total) > line.quantityIssued) {
+        this.alertService.alert(
+          `Returned quantity for ${line.itemName} cannot exceed issued quantity (${line.quantityIssued}).`,
+          'error',
+        );
+        return;
+      }
+      if (Number(total) > line.returnedQty) {
+        changed.push({
+          campIssueItemID: line.campIssueItemID,
+          returnedQty: Number(total),
+        });
+      }
+    }
+    if (!changed.length) {
+      this.alertService.alert(
+        'Enter a returned quantity above what is already returned.',
+        'error',
+      );
+      return;
+    }
+    const added = changed.reduce((sum, line) => {
+      const before =
+        issue.items.find(
+          (item) => item.campIssueItemID === line.campIssueItemID,
+        )?.returnedQty ?? 0;
+      return sum + line.returnedQty - before;
+    }, 0);
+    this.alertService
+      .confirm(
+        'Confirm',
+        `Record ${added} returned unit(s) for ${issue.campIssueNo}? They are added back to your stock.`,
+      )
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.savingReturn = true;
+        this.call(
+          this.stockService.updateCampIssueReturn(issue.campIssueID, changed),
+          () => {
+            this.alertService.alert(
+              `Return saved for ${issue.campIssueNo}. ${added} unit(s) are back in your stock.`,
+              'success',
+            );
+            this.closeReturn();
+            this.loadCampIssues();
+            // Batch stock went up: reload batches of items already on the form.
+            new Set(
+              this.lines
+                .map((line) => Number(line['item']))
+                .filter((itemID) => itemID > 0),
+            ).forEach((itemID) => this.loadBatches(itemID));
+          },
+          () => (this.savingReturn = false),
+        );
+      });
+  }
+
   // ---- Local purchase lists and approval (LP3–LP5) ----
 
   private loadMyPurchases(): void {
@@ -1314,6 +2001,10 @@ export class StockMovementComponent implements OnChanges {
 
   displayValue(row: FormValues, key: string): string {
     if (key === 'perItemCost') return this.perItemCost;
+    if (key === 'indentPending') {
+      const indentLine = this.indentLineForItem(Number(row['item']));
+      return indentLine ? String(indentLine.pendingQty) : '';
+    }
     const value = row[key];
     if (
       key === 'cost' &&
@@ -1376,7 +2067,58 @@ export class StockMovementComponent implements OnChanges {
   }
 
   lineAmount(line: FormValues): number {
+    if (this.hasValue(line['amount'])) return Number(line['amount']);
     return Number(line['qty'] ?? 0) * Number(line['cost'] ?? 0);
+  }
+
+  /**
+   * Number inputs. On a Consumables stock entry line, a Line Amount works out
+   * the Per Item Cost (amount ÷ quantity); typing a Per Item Cost instead
+   * clears the Line Amount, so the two never disagree.
+   */
+  numberChanged(row: FormValues, key: string, value: FieldValue): void {
+    row[key] = value;
+    if (
+      row === this.values ||
+      this.screen.id !== 'stock-entry' ||
+      this.values['itemClass'] !== 'Consumables'
+    ) {
+      return;
+    }
+    if (key === 'cost') {
+      row['amount'] = null;
+    } else if (
+      (key === 'amount' || key === 'qty') &&
+      this.hasValue(row['amount']) &&
+      Number(row['qty']) > 0
+    ) {
+      row['cost'] =
+        Math.round((Number(row['amount']) / Number(row['qty'])) * 10000) /
+        10000;
+    }
+  }
+
+  /** BRD 3.2: medicine details from Item Master, shown under a Medicines line. */
+  medicineDetails(line: FormValues): { label: string; value: string }[] {
+    if (
+      this.screen.id !== 'stock-entry' ||
+      this.values['itemClass'] !== 'Medicines' ||
+      !line['item']
+    ) {
+      return [];
+    }
+    const item = this.items.find(
+      (candidate) => candidate.itemID === Number(line['item']),
+    );
+    return [
+      { label: 'Composition', value: item?.composition ?? '' },
+      { label: 'Route of Admin', value: item?.routeOfAdmin ?? '' },
+      { label: 'Drug Type', value: item?.drugType ?? '' },
+    ];
+  }
+
+  private hasValue(value: FieldValue | undefined): boolean {
+    return value !== null && value !== undefined && value !== '';
   }
 
   get lineTotal(): number {
@@ -1411,6 +2153,14 @@ export class StockMovementComponent implements OnChanges {
   }
 
   private lineError(): string {
+    if (
+      this.lineFields.some((field) => field.type === 'search') &&
+      this.lines.some((line) => !line['item'])
+    ) {
+      return 'Select each item from the list. Type at least 2 letters of the name or code to search.';
+    }
+    const indentError = this.indentLineError() || this.indentDestinationError();
+    if (indentError) return indentError;
     for (const line of this.lines) {
       const matchingQuantity = this.lines
         .filter(
@@ -1439,32 +2189,32 @@ export class StockMovementComponent implements OnChanges {
     return '';
   }
 
+  /** Against an indent: only its items, and not more than its pending quantity per item. */
+  private indentLineError(): string {
+    if (this.screen.id !== 'transfer' || !this.indentLines.length) return '';
+    for (const line of this.lines) {
+      const indentLine = this.indentLineForItem(Number(line['item']));
+      if (!indentLine) {
+        return 'Every item must be an open item of the selected indent.';
+      }
+      const total = this.lines
+        .filter((other) => Number(other['item']) === indentLine.itemID)
+        .reduce((sum, other) => sum + Number(other['qty'] ?? 0), 0);
+      if (total > indentLine.pendingQty) {
+        return `Transfer quantity for ${indentLine.itemName} is more than the indent's pending quantity (${indentLine.pendingQty}).`;
+      }
+    }
+    return '';
+  }
+
   printReceipt(): void {
     const receipt = window.document.querySelector('.stock-receipt');
-    const printWindow = window.open('', '_blank', 'width=850,height=650');
-    if (!receipt || !printWindow) {
+    if (!printSection(receipt, 'Transfer Receipt')) {
       this.alertService.alert(
         'Allow pop-ups to print the transfer receipt.',
         'error',
       );
-      return;
     }
-
-    const printDocument = printWindow.document;
-    printDocument.title = 'Transfer Receipt';
-    const style = printDocument.createElement('style');
-    style.textContent =
-      'body { font: 14px sans-serif; padding: 24px; } button { display: none; } ' +
-      'table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #aaa; padding: 8px; text-align: left; } ' +
-      'dl { display: flex; gap: 24px; flex-wrap: wrap; } dt { font-weight: bold; } dd { margin: 0; } ' +
-      '.signatures { display: flex; justify-content: space-between; margin-top: 60px; } .signatures span { border-top: 1px solid; }';
-    printDocument.head.appendChild(style);
-    printDocument.body.appendChild(printDocument.importNode(receipt, true));
-    printWindow.addEventListener('afterprint', () => printWindow.close(), {
-      once: true,
-    });
-    printWindow.focus();
-    printWindow.print();
   }
 
   // ---- Helpers ----

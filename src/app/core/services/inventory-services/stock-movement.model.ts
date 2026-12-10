@@ -89,6 +89,11 @@ export interface StockItem {
   uomName: string;
   strength?: string | null;
   itemForm?: string | null;
+  /** Medicines only (BRD 3.2): from Item Master and the Route of Admin master. */
+  composition?: string | null;
+  routeOfAdmin?: string | null;
+  /** "Scheduled Drug" or "Non-Scheduled Drug"; null when not set. */
+  drugType?: string | null;
 }
 
 /** L6 */
@@ -101,6 +106,8 @@ export interface ItemBatch {
 }
 
 /** L7 */
+export type DestinationLevel = 'State' | 'District' | 'Block';
+
 export interface TransferDestination {
   id: number;
   name: string;
@@ -116,7 +123,7 @@ export interface Camp {
 
 /** SE1 */
 export interface StockEntryRequest {
-  /** Serviceline + State chosen on the screen (not yet in the backend doc). */
+  /** Serviceline + State chosen on the screen. */
   providerServiceMapID: number | null;
   itemClass: ItemClass;
   referenceNo: string;
@@ -131,6 +138,8 @@ export interface StockEntryRequest {
     itemID: number;
     quantity: number;
     unitCost: number;
+    /** Total of the line as on the invoice; when sent, unit cost = lineAmount ÷ quantity. */
+    lineAmount?: number;
     batchNo: string | null;
     expiryDate: string | null;
   }[];
@@ -153,7 +162,7 @@ export interface NewTransferInfo {
 
 /** TR2 */
 export interface TransferRequest {
-  /** Serviceline + State chosen on the screen (not yet in the backend doc). */
+  /** Serviceline + State chosen on the screen, checked against usrMappingID. */
   providerServiceMapID: number | null;
   referenceNo: string;
   itemClass: ItemClass;
@@ -181,6 +190,40 @@ export interface TransferSaved {
   status: string;
   indentID?: number;
   indentStatus?: string;
+}
+
+/** TR3 */
+export type TransferStatus =
+  | 'Draft'
+  | 'In Transit'
+  | 'Partially Received'
+  | 'Received'
+  | 'Cancelled';
+
+export interface TransferSummary {
+  transferID: number;
+  transferNo: string;
+  transferDate: string;
+  referenceNo: string;
+  fromStoreID: number;
+  fromStoreName: string;
+  toStoreID: number;
+  toStoreName: string;
+  status: TransferStatus;
+  indentID: number | null;
+  challanNo?: string | null;
+  itemClass: ItemClass;
+  itemCount: number;
+  totalQuantity: number;
+  /** Only while In Transit or Partially Received. */
+  ageingDays?: number | null;
+}
+
+/** TR5 */
+export interface TransferCancelled {
+  transferID: number;
+  status: 'Cancelled';
+  indentStatus?: string | null;
 }
 
 /** TR4 */
@@ -299,6 +342,8 @@ export interface LocalPurchaseRequest {
   items: {
     itemID: number;
     quantity: number;
+    /** On every line or on none; per item cost = lineAmount ÷ quantity. */
+    lineAmount?: number;
     batchNo: string | null;
     expiryDate: string | null;
   }[];
@@ -309,6 +354,9 @@ export interface LocalPurchaseSaved {
   localPurchaseNo: string;
   approvalStatus: string;
   perItemCost: number;
+  /** Only when line amounts were sent. */
+  totalLineAmount?: number;
+  invoiceCostMismatch?: boolean;
 }
 
 /** LP3 */
@@ -375,4 +423,148 @@ export interface CampIssueSaved {
   campIssueID: number;
   campIssueNo: string;
   items: { itemID: number; batchNo: string; consumedQty: number }[];
+}
+
+/** IC3 */
+export interface CampIssueLine {
+  campIssueItemID: number;
+  itemID: number;
+  itemName: string;
+  batchNo: string;
+  quantityIssued: number;
+  returnedQty: number;
+  consumedQty: number;
+}
+
+export interface CampIssueSummary {
+  campIssueID: number;
+  campIssueNo: string;
+  campID: number;
+  campName: string;
+  issueDate: string;
+  personsScreened: number | null;
+  testsDone: number | null;
+  remarks: string | null;
+  issuedQty: number;
+  returnedQty: number;
+  consumedQty: number;
+  items: CampIssueLine[];
+}
+
+/** IC2 */
+export interface CampReturnSaved {
+  campIssueID: number;
+  items: {
+    campIssueItemID: number;
+    quantityIssued: number;
+    returnedQty: number;
+    consumedQty: number;
+  }[];
+}
+
+/** RC6: one receipt saved against a transfer. */
+export interface ReceiptDetailLine {
+  transferItemID: number;
+  itemName: string;
+  batchNo: string;
+  transferredQty: number;
+  actualQty: number;
+  damagedQty: number;
+  /** transferred − actual − damaged, never below 0. */
+  shortQty: number;
+  reason: string | null;
+  damageRemarks: string | null;
+}
+
+export interface ReceiptDetail {
+  receiptID: number;
+  receiptNo: string;
+  receiptDate: string;
+  receivedBy: string;
+  entryMethod: string;
+  documentID: number | null;
+  items: ReceiptDetailLine[];
+}
+
+/** RC6: receipts oldest first; empty while the transfer is In Transit. */
+export interface TransferReceipts {
+  transferID: number;
+  receipts: ReceiptDetail[];
+}
+
+/** ST1 */
+export type StoreStockStatus =
+  | 'OutOfStock'
+  | 'BelowThreshold'
+  | 'OK'
+  | 'NearExpiry';
+
+export interface StoreStockFilter {
+  level?: 'State' | 'District' | 'Block/TU';
+  stateID?: number;
+  districtID?: number;
+  blockID?: number;
+  itemClass?: ItemClass;
+  itemID?: number;
+  status?: StoreStockStatus;
+  pageNo?: number;
+  pageSize?: number;
+}
+
+/** ST1: stock of one item at one store below the user's store. */
+export interface StoreStock {
+  storeID: number;
+  storeName: string;
+  level: string;
+  itemID: number;
+  itemName: string;
+  itemClass: ItemClass;
+  availableQty: number;
+  inTransitQty: number;
+  nearExpiryQty: number;
+  thresholdQty: number | null;
+  status: Exclude<StoreStockStatus, 'NearExpiry'>;
+}
+
+export interface StoreStockPage {
+  pageNo: number;
+  pageSize: number;
+  totalRecords: number;
+  rows: StoreStock[];
+}
+
+/** Consumption Report (/inventoryReport/consumption) */
+export interface ConsumptionFilter {
+  stateID?: number;
+  districtID?: number;
+  blockID?: number;
+  campID?: number;
+  itemID?: number;
+  itemClass?: ItemClass;
+  fromDate?: string;
+  toDate?: string;
+}
+
+export interface ConsumptionRow {
+  stateName: string | null;
+  districtName: string | null;
+  blockName: string | null;
+  storeID: number;
+  storeName: string;
+  campID: number;
+  campName: string;
+  itemID: number;
+  itemName: string;
+  /** yyyy-MM of the camp issue date. */
+  month: string;
+  issuedQty: number;
+  returnedQty: number;
+  consumedQty: number;
+}
+
+export interface ConsumptionReport {
+  rows: ConsumptionRow[];
+  totalIssuedQty: number;
+  totalReturnedQty: number;
+  totalConsumedQty: number;
 }
