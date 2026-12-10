@@ -32,7 +32,15 @@ export interface SelectOption {
 export interface StockField {
   key: string;
   label: string;
-  type?: 'date' | 'number' | 'select' | 'radio' | 'textarea' | 'file';
+  /** 'search' = type-ahead over the API (Item), for lists too long for a dropdown. */
+  type?:
+    | 'date'
+    | 'number'
+    | 'select'
+    | 'search'
+    | 'radio'
+    | 'textarea'
+    | 'file';
   options?: readonly string[];
   required?: boolean;
   readOnly?: boolean;
@@ -86,6 +94,77 @@ export const stockScreens = [
 ] as const;
 
 export type StockScreen = (typeof stockScreens)[number];
+
+/**
+ * Registers and stock views (BRD section 4), opened from the same Stock menu.
+ * Every level sees its own store; the views decide what each level can do.
+ */
+export const stockRegisterScreens = [
+  {
+    id: 'transfer-register',
+    title: 'Transfer Register',
+    levels: ['National', 'State', 'District', 'Block / TU'],
+  },
+  {
+    id: 'stock-availability',
+    title: 'Stock Availability',
+    levels: ['National', 'State', 'District', 'Block / TU'],
+  },
+  {
+    // BRD 4 / S8.3: camp consumption (issued − returned) from the stock ledger.
+    id: 'consumption-report',
+    title: 'Consumption Report',
+    levels: ['National', 'State', 'District', 'Block / TU'],
+  },
+] as const;
+
+export type StockRegisterScreen = (typeof stockRegisterScreens)[number];
+
+/** Admin permission type of the logged-in user (session Userdata) → stock level. */
+const ADMIN_LEVELS: Record<string, StockLevel> = {
+  'National Admin': 'National',
+  'State Admin': 'State',
+  'District Admin': 'District',
+  'Block Admin': 'Block / TU',
+};
+
+export function stockLevelOfAdmin(
+  adminPermissionType: string | null | undefined,
+): StockLevel | null {
+  return ADMIN_LEVELS[adminPermissionType ?? ''] ?? null;
+}
+
+/**
+ * Stock menu entries for a level: a screen is listed when the level enters
+ * or approves its transactions (e.g. Local Purchase: District and Block / TU
+ * enter, State approves; nothing for National). With no known level every
+ * entry is listed and each screen still checks the store's level itself.
+ */
+export function screensForLevel<
+  T extends {
+    levels: readonly StockLevel[];
+    approverLevels?: readonly StockLevel[];
+  },
+>(screens: readonly T[], level: StockLevel | null): T[] {
+  return screens.filter(
+    (screen) =>
+      !level ||
+      screen.levels.includes(level) ||
+      !!screen.approverLevels?.includes(level),
+  );
+}
+
+/** Levels that send stock down (Transfer) and that receive it (Receipt). */
+export const SENDER_LEVELS: readonly StockLevel[] = [
+  'National',
+  'State',
+  'District',
+];
+export const RECEIVER_LEVELS: readonly StockLevel[] = [
+  'State',
+  'District',
+  'Block / TU',
+];
 
 const select = (
   key: string,
@@ -154,8 +233,9 @@ export const stockFields: Record<StockScreen['id'], readonly StockField[]> = {
     select('block', 'Destination Block / TU', [], false),
     readOnly('destination', 'Transfer To'),
     itemClass,
-    // "Against Approved Indent" is added once the /indent/* endpoint for
-    // approved indents of a destination store is confirmed by the backend.
+    // BRD 3.4: approved indents raised to this store. Blank = push transfer.
+    select('indent', 'Against Approved Indent', [], false),
+    readOnly('indentStore', 'Indent Raised By'),
     text('challan', 'Vehicle / Challan No.', false),
     remarks,
   ],

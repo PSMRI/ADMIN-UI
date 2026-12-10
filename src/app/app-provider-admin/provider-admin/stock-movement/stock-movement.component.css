@@ -202,6 +202,9 @@
 .items-total .warning-text {
   margin-right: auto;
 }
+.indent-note {
+  margin-bottom: 8px;
+}
 
 /* Actions */
 .form-actions,
@@ -245,4 +248,9 @@
   min-width: 160px;
   padding-top: 6px;
   text-align: center;
+}
+.review-panel {
+  border-top: 1px solid #e3e8ee;
+  margin-top: 8px;
+  padding-top: 16px;
 }

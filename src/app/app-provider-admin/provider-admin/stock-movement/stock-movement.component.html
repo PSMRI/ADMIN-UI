@@ -47,6 +47,24 @@
           </mat-select>
         </mat-form-field>
       </div>
+      <div
+        class="col-xs-12 col-sm-6 col-md-4 col-lg-3"
+        *ngIf="storeOptions.length"
+      >
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Store</mat-label>
+          <mat-select
+            required
+            name="store"
+            [ngModel]="usrMappingID"
+            (ngModelChange)="selectStore($event)"
+          >
+            <mat-option *ngFor="let item of storeOptions" [value]="item.value">
+              {{ item.label }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
     </div>
     <p class="hint-text" *ngIf="!providerServiceMapID">
       Select a serviceline and state to load the store and its stock.
@@ -105,6 +123,11 @@
         </ng-container>
       </div>
 
+      <p class="warning-text indent-note" *ngIf="destinationNote" role="status">
+        <mat-icon inline>warning</mat-icon>
+        {{ destinationNote }}
+      </p>
+
       <div
         class="template-download"
         *ngIf="
@@ -149,6 +172,22 @@
 
       <p class="empty-state" *ngIf="screen.id === 'receipt' && !lines.length">
         Select a transfer reference above to load its items.
+      </p>
+
+      <p class="hint-text indent-note" *ngIf="indentLines.length">
+        Items of the selected indent are filled in with their pending quantity.
+        Pick a batch for each item. To send one item from two batches, add a
+        line for the same item.
+      </p>
+      <p
+        class="warning-text indent-note"
+        *ngIf="unavailableIndentItemsText"
+        role="status"
+      >
+        <mat-icon>warning</mat-icon>
+        Not in stock as {{ values["itemClass"] }} at your store:
+        {{ unavailableIndentItemsText }}. Change the Item Class, or send them in
+        a later transfer.
       </p>
 
       <div class="item-line" *ngFor="let line of lines; index as i">
@@ -283,6 +322,10 @@
                 <dt>{{ field.label }}</dt>
                 <dd>{{ displayValue(line, field.key) || "–" }}</dd>
               </div>
+              <div *ngFor="let detail of medicineDetails(line)">
+                <dt>{{ detail.label }}</dt>
+                <dd>{{ detail.value || "–" }}</dd>
+              </div>
               <div *ngIf="screen.id === 'stock-entry'">
                 <dt>Line Amount</dt>
                 <dd>{{ formatAmount(lineAmount(line)) }}</dd>
@@ -411,6 +454,110 @@
     </div>
     <div class="signatures">
       <span>Sender signature</span><span>Receiver signature</span>
+    </div>
+  </section>
+
+  <section
+    class="stock-panel"
+    *ngIf="screen.id === 'issue-to-camp' && canEnter"
+  >
+    <h5 class="panel-title">Recent Camp Issues</h5>
+    <p class="hint-text" *ngIf="!campIssues.length">No camp issues yet.</p>
+    <div class="table-responsive" *ngIf="campIssues.length">
+      <table class="table table-striped table-hover">
+        <thead>
+          <tr>
+            <th>Issue No.</th>
+            <th>Issue Date</th>
+            <th>Camp</th>
+            <th class="text-end">Issued</th>
+            <th class="text-end">Returned</th>
+            <th class="text-end">Consumed</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let issue of campIssues">
+            <td>{{ issue.campIssueNo }}</td>
+            <td>{{ formatApiDate(issue.issueDate) }}</td>
+            <td>{{ issue.campName }}</td>
+            <td class="text-end">{{ issue.issuedQty }}</td>
+            <td class="text-end">{{ issue.returnedQty }}</td>
+            <td class="text-end">{{ issue.consumedQty }}</td>
+            <td class="text-end">
+              <button
+                type="button"
+                mat-stroked-button
+                *ngIf="canRecordReturn(issue)"
+                (click)="openReturn(issue)"
+              >
+                Record Return
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="review-panel" *ngIf="returnIssue">
+      <h6 class="panel-title">
+        Return from camp: {{ returnIssue.campIssueNo }} ·
+        {{ returnIssue.campName }}
+      </h6>
+      <p class="hint-text">
+        Enter the total returned so far for each item. It cannot go below what
+        is already returned or above the issued quantity; the increase goes back
+        to your stock.
+      </p>
+      <div class="table-responsive">
+        <table class="table table-striped">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Batch</th>
+              <th class="text-end">Issued</th>
+              <th class="text-end">Already Returned</th>
+              <th>Total Returned</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let line of returnIssue.items">
+              <td>{{ line.itemName }}</td>
+              <td>{{ line.batchNo }}</td>
+              <td class="text-end">{{ line.quantityIssued }}</td>
+              <td class="text-end">{{ line.returnedQty }}</td>
+              <td>
+                <mat-form-field [style.width]="'140px'">
+                  <input
+                    matInput
+                    type="number"
+                    [name]="'returnTotal-' + line.campIssueItemID"
+                    [min]="line.returnedQty"
+                    [max]="line.quantityIssued"
+                    [attr.aria-label]="'Total returned for ' + line.itemName"
+                    [(ngModel)]="returnTotals[line.campIssueItemID]"
+                  />
+                </mat-form-field>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="review-actions">
+        <button type="button" mat-stroked-button (click)="closeReturn()">
+          Cancel
+        </button>
+        <button
+          type="button"
+          mat-raised-button
+          color="primary"
+          class="mat_blue"
+          [disabled]="savingReturn"
+          (click)="saveReturn()"
+        >
+          Save Return
+        </button>
+      </div>
     </div>
   </section>
 
@@ -693,6 +840,41 @@
         </mat-select>
       </mat-form-field>
 
+      <mat-form-field *ngSwitchCase="'search'" [style.width]="'100%'">
+        <mat-label>{{ field.label }}</mat-label>
+        <input
+          matInput
+          autocomplete="off"
+          placeholder="Type name or code"
+          [name]="prefix + field.key"
+          [required]="!!field.required"
+          [matAutocomplete]="itemAuto"
+          [ngModel]="row['itemSearch']"
+          (ngModelChange)="searchItem(row, $event)"
+          (focus)="focusItem(row)"
+        />
+        <mat-icon matSuffix>search</mat-icon>
+        <mat-autocomplete
+          #itemAuto="matAutocomplete"
+          [displayWith]="displayItem"
+          (optionSelected)="selectItem(row, $event.option.value)"
+        >
+          <mat-option
+            *ngFor="let option of itemOptionsFor(row); trackBy: trackOption"
+            [value]="option.value"
+          >
+            {{ option.label }}
+          </mat-option>
+          <mat-option
+            *ngIf="!itemOptionsFor(row).length"
+            disabled
+            class="no-match"
+          >
+            No item found. Check the name or code.
+          </mat-option>
+        </mat-autocomplete>
+      </mat-form-field>
+
       <mat-form-field *ngSwitchCase="'date'" [style.width]="'100%'">
         <mat-label>{{ field.label }}</mat-label>
         <input
@@ -719,9 +901,14 @@
           [required]="!!field.required"
           [min]="field.min ?? null"
           [step]="
-            field.key === 'cost' || field.key === 'invoiceCost' ? 0.01 : 1
+            field.key === 'cost' ||
+            field.key === 'amount' ||
+            field.key === 'invoiceCost'
+              ? 0.01
+              : 1
           "
-          [(ngModel)]="row[field.key]"
+          [ngModel]="row[field.key]"
+          (ngModelChange)="numberChanged(row, field.key, $event)"
         />
       </mat-form-field>
 

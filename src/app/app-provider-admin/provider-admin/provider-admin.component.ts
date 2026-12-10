@@ -21,7 +21,12 @@
 import { Component, OnInit } from '@angular/core';
 import { ConfirmationDialogsService } from '../../core/services/dialog/confirmation.service';
 import { HttpServices } from '../../core/services/http-services/http_services.service';
-import { stockScreens } from './stock-movement/stock-movement.config';
+import {
+  screensForLevel,
+  stockLevelOfAdmin,
+  stockRegisterScreens,
+  stockScreens,
+} from './stock-movement/stock-movement.config';
 import { SessionStorageService } from 'Common-UI/src/registrar/services/session-storage.service';
 
 @Component({
@@ -37,6 +42,19 @@ export class ProviderAdminComponent implements OnInit {
       (screen) => screen.id === this.Activity_Number,
     );
   }
+
+  readonly stockRegisterScreens = stockRegisterScreens;
+
+  get stockRegisterScreen() {
+    return this.stockRegisterScreens.find(
+      (screen) => screen.id === this.Activity_Number,
+    );
+  }
+
+  // Stock menu: only the screens of the admin's level (e.g. no Local
+  // Purchase for National). Unknown level: every screen is listed.
+  menuStockScreens = screensForLevel(stockScreens, null);
+  menuStockRegisterScreens = screensForLevel(stockRegisterScreens, null);
 
   commitDetailsPath: any = 'assets/git-version.json';
   version: any;
@@ -57,6 +75,12 @@ export class ProviderAdminComponent implements OnInit {
     const adminPermissionType = this.getAdminPermissionType();
     this.isNationalAdmin = adminPermissionType === 'National Admin';
     this.isBlockAdmin = adminPermissionType === 'Block Admin';
+    const stockLevel = stockLevelOfAdmin(adminPermissionType);
+    this.menuStockScreens = screensForLevel(stockScreens, stockLevel);
+    this.menuStockRegisterScreens = screensForLevel(
+      stockRegisterScreens,
+      stockLevel,
+    );
   }
 
   getAdminPermissionType(): string | null {

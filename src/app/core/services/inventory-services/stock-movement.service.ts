@@ -20,15 +20,19 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../config/config.service';
 import {
-  ApiLevel,
   ApiResponse,
   Camp,
   CampIssueRequest,
   CampIssueSaved,
+  CampIssueSummary,
+  CampReturnSaved,
+  ConsumptionFilter,
+  ConsumptionReport,
+  DestinationLevel,
   ItemBatch,
   ItemClass,
   LocalPurchaseDetail,
@@ -47,12 +51,17 @@ import {
   StockEntrySaved,
   StockItem,
   StoreContext,
+  StoreStockFilter,
+  StoreStockPage,
   Supplier,
+  TransferCancelled,
   TransferDestination,
   TransferLines,
   TransferReceipt,
+  TransferReceipts,
   TransferRequest,
   TransferSaved,
+  TransferSummary,
   UploadedDocument,
 } from './stock-movement.model';
 
@@ -73,6 +82,8 @@ export interface ListFilter {
 export class StockMovementService {
   admin_Base_Url: any;
   common_Base_Url: any;
+  report_Base_Url: any;
+  indent_Base_Url: any;
   private usrMappingID: number | null = null;
 
   constructor(
@@ -81,6 +92,9 @@ export class StockMovementService {
   ) {
     this.admin_Base_Url = this.basepaths.getAdminBaseUrl() + 'inventory/';
     this.common_Base_Url = this.basepaths.getCommonBaseURL();
+    this.report_Base_Url =
+      this.basepaths.getAdminBaseUrl() + 'inventoryReport/';
+    this.indent_Base_Url = this.basepaths.getAdminBaseUrl() + 'indent/';
   }
 
   setUsrMappingID(usrMappingID: number | null) {
@@ -90,16 +104,17 @@ export class StockMovementService {
   // Lookups (L1–L8)
   /**
    * L1. With a providerServiceMapID (the Serviceline + State chosen on the
-   * screen), the API returns the user's store for that mapping.
+   * screen), the API returns the user's store for that mapping. A user with
+   * more than one store there gets 5000 and picks one: usrMappingID loads it.
    */
   getUserStoreContext(
     providerServiceMapID?: number | null,
+    usrMappingID?: number | null,
   ): Observable<ApiResponse<StoreContext>> {
-    return this.post(
-      'getUserStoreContext',
-      providerServiceMapID ? { providerServiceMapID } : {},
-      false,
-    );
+    const body: { providerServiceMapID?: number; usrMappingID?: number } = {};
+    if (providerServiceMapID) body.providerServiceMapID = providerServiceMapID;
+    if (usrMappingID) body.usrMappingID = usrMappingID;
+    return this.post('getUserStoreContext', body, false);
   }
 
   getManufacturers(
@@ -133,8 +148,12 @@ export class StockMovementService {
     return this.post('getItemBatches', { itemID });
   }
 
+  /**
+   * L7. Places at a level that have a store of the user's serviceline;
+   * parentID is the stateID for District and the districtID for Block.
+   */
   getTransferDestinations(
-    level: Exclude<ApiLevel, 'National'>,
+    level: DestinationLevel,
     parentID?: number | null,
   ): Observable<ApiResponse<TransferDestination[]>> {
     return this.post('getTransferDestinations', { level, parentID });
@@ -193,7 +212,7 @@ export class StockMovementService {
   getTransferList(
     direction: 'Sent' | 'Incoming',
     filter: ListFilter,
-  ): Observable<ApiResponse<PagedList<any>>> {
+  ): Observable<ApiResponse<PagedList<TransferSummary>>> {
     return this.post('transfer/list', { direction, ...filter });
   }
 
@@ -206,8 +225,32 @@ export class StockMovementService {
   cancelTransfer(
     transferID: number,
     reason: string,
-  ): Observable<ApiResponse<any>> {
+  ): Observable<ApiResponse<TransferCancelled>> {
     return this.post('transfer/cancel', { transferID, reason });
+  }
+
+  /**
+   * Indents raised to the user's store and approved by it, for Stock Transfer.
+   * Indent API 13 (GET, query parameters); usrMappingId limits it to the
+   * store of the chosen serviceline. Rows carry the requesting store's
+   * fromStateID, fromDistrictID and fromBlockID.
+   */
+  getApprovedIndents(filter: {
+    status: string;
+    pageNo: number;
+    pageSize: number;
+  }): Observable<ApiResponse<any>> {
+    let params = new HttpParams()
+      .set('status', filter.status)
+      .set('pageNo', String(filter.pageNo))
+      .set('pageSize', String(filter.pageSize));
+    if (this.usrMappingID !== null) {
+      params = params.set('usrMappingId', String(this.usrMappingID));
+    }
+    return this.http.get<ApiResponse<any>>(
+      this.indent_Base_Url + 'forApproval',
+      { params },
+    );
   }
 
   // Physical Stock Entry against Receipt (RC1–RC5)
@@ -230,6 +273,13 @@ export class StockMovementService {
       this.withMapping({ transferID }),
       { responseType: 'blob' },
     );
+  }
+
+  /** RC6: receipts saved against a transfer, for the sender and the receiver. */
+  getReceiptsByTransfer(
+    transferID: number,
+  ): Observable<ApiResponse<TransferReceipts>> {
+    return this.post('receipt/getByTransfer', { transferID });
   }
 
   uploadReceiptDocument(
@@ -306,14 +356,31 @@ export class StockMovementService {
   updateCampIssueReturn(
     campIssueID: number,
     items: { campIssueItemID: number; returnedQty: number }[],
-  ): Observable<ApiResponse<any>> {
+  ): Observable<ApiResponse<CampReturnSaved>> {
     return this.post('campIssue/updateReturn', { campIssueID, items });
   }
 
   getCampIssueList(
     filter: ListFilter & { campID?: number },
-  ): Observable<ApiResponse<PagedList<any>>> {
+  ): Observable<ApiResponse<PagedList<CampIssueSummary>>> {
     return this.post('campIssue/list', filter);
+  }
+
+  // Stock of the stores below (ST1) and the Consumption Report
+  getStoreStockSummary(
+    filter: StoreStockFilter,
+  ): Observable<ApiResponse<StoreStockPage>> {
+    return this.post('stock/summary', filter);
+  }
+
+  /** Camp consumption (issued − returned); base path /inventoryReport. */
+  getConsumptionReport(
+    filter: ConsumptionFilter & { providerServiceMapID?: number | null },
+  ): Observable<ApiResponse<ConsumptionReport>> {
+    return this.http.post<ApiResponse<ConsumptionReport>>(
+      this.report_Base_Url + 'consumption',
+      this.withMapping(filter),
+    );
   }
 
   private post<T>(
