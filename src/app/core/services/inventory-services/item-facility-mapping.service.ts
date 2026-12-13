@@ -56,6 +56,23 @@ export class ItemFacilityMappingService {
     });
   }
 
+  /** Item to Store mapping on one screen: stores of a service line (its state). */
+  getQuickMappingStores(providerServiceMapID: any) {
+    return this.http.post(this.adminBaseUrl + 'itemStoreMapping/stores', {
+      providerServiceMapID: providerServiceMapID,
+    });
+  }
+
+  /** Items of the service line with mapped flag and threshold for one store. */
+  getQuickMappingItems(req: any) {
+    return this.http.post(this.adminBaseUrl + 'itemStoreMapping/items', req);
+  }
+
+  /** Saves the changed ticks: items[] {itemID, mapped, thresholdLevel}. */
+  saveQuickMapping(req: any) {
+    return this.http.post(this.adminBaseUrl + 'itemStoreMapping/save', req);
+  }
+
   getItemMappingsByFacilityID(facilityID: any) {
     return this.http.post(this.adminBaseUrl + 'getItemMappingsByFacility', {
       facilityID: facilityID,

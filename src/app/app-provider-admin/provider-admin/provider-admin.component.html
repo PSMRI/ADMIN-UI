@@ -231,6 +231,7 @@
       <button mat-menu-item (click)="show('38')">Item Master</button>
       <button mat-menu-item (click)="show('39')">Facility Type Master</button>
       <button mat-menu-item (click)="show('40')">Main Store & Sub Store</button>
+      <button mat-menu-item (click)="show('97')">Item To Store Mapping (Quick)</button>
       <button mat-menu-item (click)="show('42')">Item To Store Mapping</button>
       <button mat-menu-item (click)="show('81')">Item To Facility Mapping</button>
       <button mat-menu-item (click)="show('51')">
@@ -383,6 +384,9 @@
         <app-item-to-store-mapping
           *ngSwitchCase="42"
         ></app-item-to-store-mapping>
+        <app-item-store-quick-mapping
+          *ngSwitchCase="97"
+        ></app-item-store-quick-mapping>
         <app-view-store-mapping *ngSwitchCase="51"></app-view-store-mapping>
         <app-indent-page
           *ngSwitchCase="93"

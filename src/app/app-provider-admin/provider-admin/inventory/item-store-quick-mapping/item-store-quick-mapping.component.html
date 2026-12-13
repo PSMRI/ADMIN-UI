@@ -1,0 +1,144 @@
+<div class="quick-map">
+  <h4><strong>Item to Store Mapping</strong></h4>
+  <p class="hint">
+    Choose the store, tick the medicines and consumables it keeps, set the threshold and save once.
+  </p>
+
+  <div class="card filters">
+    <mat-form-field appearance="outline">
+      <mat-label>Service line</mat-label>
+      <mat-select [(ngModel)]="service" (selectionChange)="onServiceChange()" required>
+        <mat-option *ngFor="let s of services" [value]="s">{{ s.serviceName }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>State</mat-label>
+      <mat-select [(ngModel)]="state" (selectionChange)="onStateChange()" [disabled]="!service" required>
+        <mat-option *ngFor="let s of states" [value]="s">{{ s.stateName }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="wide">
+      <mat-label>Store</mat-label>
+      <mat-select [(ngModel)]="store" (selectionChange)="loadItems()" [disabled]="!state" required>
+        <mat-option *ngFor="let s of stores" [value]="s">{{ storeLabel(s) }}</mat-option>
+      </mat-select>
+      <mat-hint *ngIf="state && stores.length === 0">No store found for this service line and state</mat-hint>
+    </mat-form-field>
+  </div>
+
+  <div class="card" *ngIf="store">
+    <div class="toolbar">
+      <mat-button-toggle-group [(ngModel)]="itemClass" (change)="onClassChange()">
+        <mat-button-toggle value="Medicines">Medicines</mat-button-toggle>
+        <mat-button-toggle value="Consumables">Consumables</mat-button-toggle>
+        <mat-button-toggle value="All">All</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Category</mat-label>
+        <mat-select [(ngModel)]="categoryID" (selectionChange)="applyFilter()">
+          <mat-option [value]="null">All categories</mat-option>
+          <mat-option *ngFor="let c of categories" [value]="c.id">{{ c.name }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Search item name or code</mat-label>
+        <input matInput [(ngModel)]="search" (keyup)="applyFilter()" autocomplete="off" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Show</mat-label>
+        <mat-select [(ngModel)]="show" (selectionChange)="applyFilter()">
+          <mat-option value="all">All items</mat-option>
+          <mat-option value="mapped">Mapped only</mat-option>
+          <mat-option value="notMapped">Not mapped only</mat-option>
+          <mat-option value="changed">Changed (not saved)</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="summary">
+      <span><b>{{ mappedCount() }}</b> of {{ rows.length }} items mapped to {{ store.facilityName }}</span>
+      <span *ngIf="changedCount() > 0" class="changed-badge">{{ changedCount() }} unsaved change(s)</span>
+      <span class="spacer"></span>
+      <mat-form-field appearance="outline" class="small">
+        <mat-label>Threshold for ticked</mat-label>
+        <input matInput type="number" min="0" step="1" [(ngModel)]="bulkThreshold" />
+      </mat-form-field>
+      <button mat-stroked-button color="primary" (click)="applyBulkThreshold()" [disabled]="filtered.length === 0">
+        Apply to ticked
+      </button>
+    </div>
+
+    <mat-progress-bar *ngIf="loading || saving" mode="indeterminate"></mat-progress-bar>
+
+    <table class="map-table">
+      <thead>
+        <tr>
+          <th class="tick">
+            <mat-checkbox
+              [checked]="allFilteredMapped()"
+              [indeterminate]="someFilteredMapped()"
+              (change)="toggleAllFiltered($event.checked)"
+              [disabled]="filtered.length === 0"
+              matTooltip="Tick / untick all {{ filtered.length }} items in this list"
+            ></mat-checkbox>
+          </th>
+          <th>Item code</th>
+          <th>Item name</th>
+          <th>Category</th>
+          <th>Class</th>
+          <th class="num">Threshold</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of pageRows" [class.row-changed]="isChanged(r)" [class.row-mapped]="r.mapped">
+          <td class="tick"><mat-checkbox [(ngModel)]="r.mapped"></mat-checkbox></td>
+          <td>{{ r.itemCode }}</td>
+          <td>{{ r.itemName }}</td>
+          <td>{{ r.itemCategoryName }}</td>
+          <td>{{ r.itemClass }}</td>
+          <td class="num">
+            <input
+              class="threshold"
+              type="number"
+              min="0"
+              step="1"
+              [(ngModel)]="r.thresholdLevel"
+              [disabled]="!r.mapped"
+              placeholder="-"
+            />
+          </td>
+          <td>
+            <span *ngIf="r.mapped && !r.wasMapped" class="tag add">Will be mapped</span>
+            <span *ngIf="!r.mapped && r.wasMapped" class="tag remove">Will be removed</span>
+            <span *ngIf="r.mapped && r.wasMapped" class="tag ok">Mapped</span>
+            <span *ngIf="!r.mapped && !r.wasMapped" class="tag none">Not mapped</span>
+          </td>
+        </tr>
+        <tr *ngIf="!loading && filtered.length === 0">
+          <td colspan="7" class="empty">No items match these filters</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <mat-paginator
+      [length]="filtered.length"
+      [pageIndex]="pageIndex"
+      [pageSize]="pageSize"
+      [pageSizeOptions]="[25, 50, 100, 500]"
+      (page)="onPage($event)"
+    ></mat-paginator>
+
+    <div class="actions">
+      <button mat-stroked-button (click)="undoChanges()" [disabled]="changedCount() === 0 || saving">Undo changes</button>
+      <button mat-raised-button color="primary" (click)="save()" [disabled]="changedCount() === 0 || saving">
+        Save {{ changedCount() > 0 ? '(' + changedCount() + ')' : '' }}
+      </button>
+    </div>
+  </div>
+</div>

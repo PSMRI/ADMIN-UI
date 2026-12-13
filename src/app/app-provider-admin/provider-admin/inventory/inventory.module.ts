@@ -28,6 +28,7 @@ import { CreateStoreMappingComponent } from './store-mapping/create-store-mappin
 import { MasterTypeCreationComponent } from './facility-hierarchy/master-type-creation/master-type-creation.component';
 import { FacilityCreationComponent } from './facility-hierarchy/facility-creation/facility-creation.component';
 import { ItemToFacilityMappingComponent } from './item-to-facility-mapping/item-to-facility-mapping.component';
+import { ItemStoreQuickMappingComponent } from './item-store-quick-mapping/item-store-quick-mapping.component';
 import { AssetListComponent } from './Asset_Master/asset-list/asset-list.component';
 import { IndentPageComponent } from './indent/indent-page/indent-page.component';
 import { RaiseIndentComponent } from './indent/raise-indent/raise-indent.component';
@@ -66,6 +67,7 @@ import { ApproveIndentsComponent } from './indent/approve-indents/approve-indent
     IndentDetailComponent,
     IndentRegisterComponent,
     ApproveIndentsComponent,
+    ItemStoreQuickMappingComponent,
   ],
   imports: [
     CommonModule,
@@ -100,6 +102,7 @@ import { ApproveIndentsComponent } from './indent/approve-indents/approve-indent
     ItemToFacilityMappingComponent,
     AssetListComponent,
     IndentPageComponent,
+    ItemStoreQuickMappingComponent,
   ],
 })
 export class InventoryModule {}
