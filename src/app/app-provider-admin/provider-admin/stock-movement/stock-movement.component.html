@@ -838,6 +838,9 @@
             {{ option.label }}
           </mat-option>
         </mat-select>
+        <mat-hint *ngIf="emptyOptionsHint(field, row) as hint" class="empty-options-hint">{{
+          hint
+        }}</mat-hint>
       </mat-form-field>
 
       <mat-form-field *ngSwitchCase="'search'" [style.width]="'100%'">
@@ -870,7 +873,7 @@
             disabled
             class="no-match"
           >
-            No item found. Check the name or code.
+            {{ noItemText(row) }}
           </mat-option>
         </mat-autocomplete>
       </mat-form-field>

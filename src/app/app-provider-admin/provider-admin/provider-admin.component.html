@@ -108,10 +108,14 @@
         Parking Place Sub-District Mapping
       </button>
     </mat-menu>
-    <button mat-button class="top-element">
+    <button mat-button [matMenuTriggerFor]="ReportsMenu" class="top-element">
       Reports
       <span class="caret"></span>
     </button>
+    <mat-menu #ReportsMenu="matMenu">
+      <button mat-menu-item (click)="show('98')">Inventory Reports</button>
+      <button mat-menu-item (click)="show('99')">Inventory Audit Log</button>
+    </mat-menu>
     <button mat-button [matMenuTriggerFor]="Configuration" class="top-element">
       Configuration
       <span class="caret"></span>
@@ -203,6 +207,7 @@
       >
         {{ screen.title }}
       </button>
+      <button mat-menu-item (click)="show('100')">Stock Adjustment</button>
     </mat-menu>
     <button mat-button [matMenuTriggerFor]="NikshayConfig" class="top-element">
       Nikshay Config
@@ -267,6 +272,9 @@
           *ngIf="stockRegisterScreen as screen"
           [screen]="screen"
         ></app-stock-register>
+        <app-inventory-reports *ngSwitchCase="98"></app-inventory-reports>
+        <app-inventory-audit-log *ngSwitchCase="99"></app-inventory-audit-log>
+        <app-stock-adjustment *ngSwitchCase="100"></app-stock-adjustment>
         <app-location-serviceline-mapping
           *ngSwitchCase="1"
         ></app-location-serviceline-mapping>
