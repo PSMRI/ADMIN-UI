@@ -68,6 +68,9 @@ import {
   StockAdjustmentRequest,
   StockAdjustmentSaved,
   StockAdjustment,
+  AssetCategory,
+  AssetEntry,
+  AssetEntryRequest,
 } from './stock-movement.model';
 
 export interface ListFilter {
@@ -469,6 +472,41 @@ export class StockMovementService {
       params = params.set('usrMappingId', String(this.usrMappingID));
     }
     return params;
+  }
+
+  // STOP-678 Asset Entry (assetManagement/*)
+  private get assetBaseUrl(): string {
+    return this.basepaths.getAdminBaseUrl() + 'assetManagement/';
+  }
+
+  getAssetCategories(): Observable<ApiResponse<AssetCategory[] | string>> {
+    return this.http.get<ApiResponse<AssetCategory[] | string>>(this.assetBaseUrl + 'getAll');
+  }
+
+  saveAssetEntry(request: AssetEntryRequest): Observable<ApiResponse<AssetEntry | string>> {
+    return this.http.post<ApiResponse<AssetEntry | string>>(this.assetBaseUrl + 'entry/save', {
+      ...request,
+      usrMappingId: this.usrMappingID,
+    });
+  }
+
+  listAssetEntries(): Observable<ApiResponse<AssetEntry[] | string>> {
+    let params = new HttpParams();
+    if (this.usrMappingID !== null) {
+      params = params.set('usrMappingId', String(this.usrMappingID));
+    }
+    return this.http.get<ApiResponse<AssetEntry[] | string>>(this.assetBaseUrl + 'entry/getAll', { params });
+  }
+
+  getAssetUnits(assetEntryId: number): Observable<ApiResponse<AssetEntry | string>> {
+    let params = new HttpParams();
+    if (this.usrMappingID !== null) {
+      params = params.set('usrMappingId', String(this.usrMappingID));
+    }
+    return this.http.get<ApiResponse<AssetEntry | string>>(
+      this.assetBaseUrl + 'entry/' + assetEntryId + '/units',
+      { params },
+    );
   }
 
   private post<T>(

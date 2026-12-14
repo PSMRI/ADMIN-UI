@@ -57,6 +57,62 @@ export interface StoreContext {
 }
 
 /** L2 */
+/** STOP-678: Asset Category Master row (assetManagement/getAll). */
+export interface AssetCategory {
+  assetCategoryId: number;
+  assetType: string;
+  assetCode: string;
+  assetName: string;
+  status?: string;
+  deleted?: boolean;
+}
+
+/** STOP-678: one unit row of an asset entry. */
+export interface AssetUnitRow {
+  assetId?: number;
+  serialNumber: string;
+  warrantyUpTo?: string | null;
+  itemsInsideBox?: string | null;
+  remarks?: string | null;
+  status?: string;
+}
+
+/** STOP-678: asset invoice header, as saved or listed (price only for National roles). */
+export interface AssetEntry {
+  assetEntryId: number;
+  assetCategoryId: number;
+  manufacturerId: number;
+  supplierId: number;
+  invoiceNumber: string;
+  invoiceDate: string;
+  purchaseOrderNumber?: string | null;
+  model: string;
+  quantity: number;
+  totalPrice?: number;
+  perItemRate?: number;
+  facilityId: number;
+  storeName?: string;
+  remarks?: string | null;
+  createdBy?: string;
+  createdDate?: string;
+  units?: AssetUnitRow[];
+}
+
+export interface AssetEntryRequest {
+  usrMappingId?: number | null;
+  assetCategoryId: number;
+  manufacturerId: number;
+  supplierId: number;
+  invoiceNumber: string;
+  invoiceDate: string;
+  purchaseOrderNumber?: string | null;
+  model: string;
+  quantity: number;
+  totalPrice: number;
+  remarks?: string | null;
+  units: AssetUnitRow[];
+}
+
 export interface Manufacturer {
   manufacturerID: number;
   manufacturerCode: string;

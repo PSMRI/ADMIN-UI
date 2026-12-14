@@ -1,0 +1,242 @@
+<div class="container-fluid stock-register">
+  <div class="page-header">
+    <div>
+      <h4><strong>Asset Entry</strong></h4>
+      <p class="hint-text" *ngIf="context?.storeName">{{ context?.storeName }} · {{ level }} level</p>
+    </div>
+  </div>
+
+  <section class="stock-panel">
+    <h5 class="panel-title">Serviceline and State</h5>
+    <div class="row">
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Serviceline</mat-label>
+          <mat-select required name="serviceline" [ngModel]="serviceline" (ngModelChange)="selectServiceline($event)">
+            <mat-option *ngFor="let item of serviceLines" [value]="item">{{ item.serviceName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>State</mat-label>
+          <mat-select required name="state" [disabled]="!serviceline" [ngModel]="providerServiceMapID" (ngModelChange)="selectState($event)">
+            <mat-option *ngFor="let item of states" [value]="item.providerServiceMapID">{{ item.stateName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3" *ngIf="storeOptions.length">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Store</mat-label>
+          <mat-select required name="store" [ngModel]="usrMappingID" (ngModelChange)="selectStore($event)">
+            <mat-option *ngFor="let item of storeOptions" [value]="item.value">{{ item.label }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
+    <p class="hint-text spaced" *ngIf="!providerServiceMapID">Select a serviceline and state to load the store.</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="contextLoading">
+    <p class="empty-state">Loading your Inventory store…</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="blockedMessage">
+    <p class="empty-state" role="status">{{ blockedMessage }}</p>
+  </section>
+
+  <ng-container *ngIf="ready">
+    <section class="stock-panel">
+      <h5 class="panel-title">Invoice and model</h5>
+      <p class="hint-text">One entry per invoice and model. Number of Items opens one unit row per item; every row needs a serial number.</p>
+      <div class="row filter-row">
+        <div class="col-xs-12 col-sm-6 col-md-4">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Type of Asset</mat-label>
+            <mat-select required name="assetCategoryId" [(ngModel)]="assetCategoryId">
+              <mat-option *ngFor="let c of categories" [value]="c.assetCategoryId">{{ c.assetType }} &gt;&gt; {{ c.assetName }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-6 col-md-4">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Manufacturer</mat-label>
+            <mat-select required name="manufacturerId" [(ngModel)]="manufacturerId">
+              <mat-option *ngFor="let m of manufacturers" [value]="m.manufacturerID">{{ m.manufacturerName }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-6 col-md-4">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Distributor / Supplier</mat-label>
+            <mat-select required name="supplierId" [(ngModel)]="supplierId">
+              <mat-option *ngFor="let s of suppliers" [value]="s.supplierID">{{ s.supplierName }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-6 col-md-3">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Invoice Number</mat-label>
+            <input matInput required name="invoiceNumber" maxlength="150" [(ngModel)]="invoiceNumber" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-6 col-md-3">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Invoice Date</mat-label>
+            <input matInput required type="date" name="invoiceDate" [max]="today" [(ngModel)]="invoiceDate" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-6 col-md-3">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Purchase Order No.</mat-label>
+            <input matInput name="purchaseOrderNumber" maxlength="150" [(ngModel)]="purchaseOrderNumber" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-6 col-md-3">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Model</mat-label>
+            <input matInput required name="model" maxlength="255" [(ngModel)]="model" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Number of Items</mat-label>
+            <input matInput required type="number" min="1" step="1" name="quantity" [ngModel]="quantity" (ngModelChange)="setQuantity($event)" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-3">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Total Price incl. GST</mat-label>
+            <input matInput required type="number" min="0" step="0.01" name="totalPrice" [(ngModel)]="totalPrice" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Per Item Rate</mat-label>
+            <input matInput readonly name="perItemRate" [value]="perItemRate ?? ''" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-6 col-md-2">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Store</mat-label>
+            <input matInput readonly name="store" [value]="context?.storeName ?? ''" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-6 col-md-3">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Remarks</mat-label>
+            <input matInput name="remarks" maxlength="500" [(ngModel)]="remarks" />
+          </mat-form-field>
+        </div>
+      </div>
+    </section>
+
+    <section class="stock-panel">
+      <h5 class="panel-title">Unit details <span class="count">({{ units.length }})</span></h5>
+      <div class="report-actions">
+        <button mat-stroked-button (click)="downloadTemplate()">Download Excel template</button>
+        <button mat-stroked-button (click)="unitFile.click()">Fill from Excel</button>
+        <input #unitFile type="file" accept=".xlsx" hidden (change)="uploadUnits($event)" />
+      </div>
+      <p class="hint-text" *ngIf="!units.length">Enter Number of Items, or fill the rows from the Excel template.</p>
+      <div class="report-table-wrap" *ngIf="units.length">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Serial Number *</th>
+              <th>Warranty Up To</th>
+              <th>Items Inside Box</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let u of units; let i = index; trackBy: trackUnit">
+              <td>{{ i + 1 }}</td>
+              <td><input class="cell-input" required maxlength="150" [name]="'serial' + i" [(ngModel)]="u.serialNumber" /></td>
+              <td><input class="cell-input" type="date" [name]="'warranty' + i" [(ngModel)]="u.warrantyUpTo" /></td>
+              <td><input class="cell-input" maxlength="500" [name]="'box' + i" [(ngModel)]="u.itemsInsideBox" placeholder="charger, mouse, bag" /></td>
+              <td><input class="cell-input" maxlength="500" [name]="'remarks' + i" [(ngModel)]="u.remarks" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="report-actions">
+        <button mat-raised-button color="primary" (click)="save()" [disabled]="saving || !units.length">Save</button>
+        <button mat-stroked-button (click)="resetForm()" [disabled]="saving">Clear</button>
+      </div>
+    </section>
+
+    <section class="stock-panel">
+      <h5 class="panel-title">Asset entries <span class="count" *ngIf="!listLoading">({{ entries.length }})</span></h5>
+      <mat-progress-bar *ngIf="listLoading" mode="indeterminate"></mat-progress-bar>
+      <div class="report-table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Type of Asset</th>
+              <th>Model</th>
+              <th>Invoice</th>
+              <th>Invoice Date</th>
+              <th>Manufacturer</th>
+              <th>Supplier</th>
+              <th>Qty</th>
+              <th *ngIf="showPrice">Total Price</th>
+              <th *ngIf="showPrice">Per Item Rate</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let e of entries">
+              <tr>
+                <td>{{ e.assetEntryId }}</td>
+                <td>{{ categoryLabel(e.assetCategoryId) }}</td>
+                <td>{{ e.model }}</td>
+                <td>{{ e.invoiceNumber }}</td>
+                <td>{{ dateText(e.invoiceDate) }}</td>
+                <td>{{ manufacturerName(e.manufacturerId) }}</td>
+                <td>{{ supplierName(e.supplierId) }}</td>
+                <td>{{ e.quantity }}</td>
+                <td *ngIf="showPrice">{{ e.totalPrice }}</td>
+                <td *ngIf="showPrice">{{ e.perItemRate }}</td>
+                <td>
+                  <button mat-button (click)="view(e)">{{ viewing?.assetEntryId === e.assetEntryId ? 'Hide units' : 'Units' }}</button>
+                </td>
+              </tr>
+              <tr *ngIf="viewing?.assetEntryId === e.assetEntryId">
+                <td [attr.colspan]="showPrice ? 11 : 9">
+                  <table class="report-table">
+                    <thead>
+                      <tr>
+                        <th>Asset ID</th>
+                        <th>Serial Number</th>
+                        <th>Warranty Up To</th>
+                        <th>Items Inside Box</th>
+                        <th>Remarks</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let u of viewing?.units">
+                        <td>{{ u.assetId }}</td>
+                        <td>{{ u.serialNumber }}</td>
+                        <td>{{ dateText(u.warrantyUpTo) }}</td>
+                        <td>{{ u.itemsInsideBox }}</td>
+                        <td>{{ u.remarks }}</td>
+                        <td>{{ u.status }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+            </ng-container>
+            <tr *ngIf="!listLoading && !entries.length">
+              <td [attr.colspan]="showPrice ? 11 : 9" class="empty-state">No asset entries in this store yet</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+</div>
