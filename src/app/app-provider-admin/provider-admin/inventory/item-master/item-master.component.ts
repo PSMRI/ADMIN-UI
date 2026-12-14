@@ -279,7 +279,35 @@ export class ItemMasterComponent implements OnInit {
       );
   }
   getStatesSuccessHandeler(response: any, service: any) {
-    this.states = response.data;
+    const states = response.data ?? [];
+    // STOP-669 (BRD 2.2.K Option A): "All States" only when Serviceline = Inventory. It is saved
+    // under the first state's service mapping with allStates = true and covers every state.
+    this.states =
+      this.isInventoryService(service) && states.length
+        ? [
+            {
+              stateName: 'All States',
+              stateID: null,
+              providerServiceMapID: states[0].providerServiceMapID,
+              allStates: true,
+            },
+            ...states,
+          ]
+        : states;
+  }
+
+  /** STOP-669: Serviceline = Inventory. */
+  isInventoryService(service: any): boolean {
+    return (
+      String(service?.serviceName ?? '')
+        .trim()
+        .toLowerCase() === 'inventory'
+    );
+  }
+
+  /** STOP-669: "All States" is chosen in the State dropdown. */
+  get allStatesSelected(): boolean {
+    return !!this.state?.allStates;
   }
 
   getAllItemsList(providerServiceMapID: any) {
@@ -295,6 +323,10 @@ export class ItemMasterComponent implements OnInit {
 
   itemsSuccessHandler(itemListResponse: any) {
     console.log('All items', itemListResponse.data);
+    // STOP-669: with "All States" chosen, list only the items that cover all states
+    if (this.allStatesSelected && Array.isArray(itemListResponse.data)) {
+      itemListResponse.data = itemListResponse.data.filter((item: any) => item.allStates);
+    }
     this.itemsList = itemListResponse.data;
     console.log('itemListResponse.data', itemListResponse.data);
     this.filteredItemList.data = itemListResponse.data;
@@ -667,6 +699,7 @@ export class ItemMasterComponent implements OnInit {
               routeID: formValue.route.routeID,
               createdBy: this.createdBy,
               providerServiceMapID: this.providerServiceMapID,
+              allStates: this.allStatesSelected,
               status: 'active',
               isEDL: formValue.drugName === 'Non-EDL' ? false : true,
             };
@@ -713,6 +746,7 @@ export class ItemMasterComponent implements OnInit {
         routeID: formValue.route.routeID,
         createdBy: this.createdBy,
         providerServiceMapID: this.providerServiceMapID,
+        allStates: this.allStatesSelected,
         status: 'active',
         isEDL: formValue.drugName === 'Non-EDL' ? false : true,
       };
