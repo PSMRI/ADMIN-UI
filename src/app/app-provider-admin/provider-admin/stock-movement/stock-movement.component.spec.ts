@@ -1128,17 +1128,77 @@ describe('StockMovementComponent', () => {
       expect(body.items[0].indentItemID).toBeNull();
     }));
 
-    it('blocks an indent transfer sent to another place than the indent store', () => {
-      open('transfer', 'State');
+    it('leaves the destination to the user when the indent store is not in the list', fakeAsync(() => {
+      // A store whose block ID is not one of the listed Block / TU destinations.
+      api.getApprovedIndents.and.returnValue(
+        ok({
+          rows: [
+            {
+              indentId: 45,
+              indentNumber: 'IND/S286/2026/000017',
+              fromStoreName: 'sauravPHC',
+              indentType: 'CONSUMABLES_MEDICINES',
+              status: 'Approved',
+              fromStateID: 5,
+              fromDistrictID: 61,
+              fromBlockID: 999,
+            },
+          ],
+        }),
+      );
+      api.saveTransfer.and.returnValue(
+        ok({
+          transferID: 91,
+          transferNo: 'TRF/10',
+          transferDate: '2026-12-14',
+          toStoreID: 41,
+          toStoreName: 'Jatni Block Store',
+          status: 'In Transit',
+        }),
+      );
+      api.getTransferReceipt.and.returnValue(
+        ok({ transferNo: 'TRF/10' } as any),
+      );
+      open('transfer', 'District');
       component.setValue('indent', 45);
-      component.setValue('district', 62);
+      expect(component.values['block'] ?? null).toBeNull();
+
+      // The user picks the block; TR2 checks the store, the UI does not block it.
+      component.setValue('block', 301);
       component.lines = [{ item: 44, batch: 'B1', qty: 10, stock: 1000 }];
       component.submit(validForm());
-      expect(alertService.alert).toHaveBeenCalledWith(
-        'Indent IND/OD/2026/000045 was raised by Khordha District Store. Send the transfer to that store, or clear the indent.',
+      flush();
+      expect(api.saveTransfer).toHaveBeenCalled();
+      expect(api.saveTransfer.calls.mostRecent().args[0].toBlockID).toBe(301);
+      expect(alertService.alert).not.toHaveBeenCalledWith(
+        jasmine.stringMatching('was raised by'),
         'error',
       );
-      expect(api.saveTransfer).not.toHaveBeenCalled();
+    }));
+
+    it('fills the block of a Block / TU indent for a District sender', () => {
+      api.getApprovedIndents.and.returnValue(
+        ok({
+          rows: [
+            {
+              indentId: 45,
+              indentNumber: 'IND/S286/2026/000018',
+              fromStoreName: 'Jatni Block Store',
+              indentType: 'CONSUMABLES_MEDICINES',
+              status: 'Approved',
+              fromStateID: 5,
+              fromDistrictID: 61,
+              fromBlockID: 301,
+            },
+          ],
+        }),
+      );
+      open('transfer', 'District');
+      component.setValue('indent', 45);
+      expect(component.values['block']).toBe(301);
+      expect(component.values['destination']).toBe(
+        'Jatni · Jatni Block Store (Block / TU)',
+      );
     });
 
     it('sends a National indent transfer to the State store, not to the district it sits in', fakeAsync(() => {

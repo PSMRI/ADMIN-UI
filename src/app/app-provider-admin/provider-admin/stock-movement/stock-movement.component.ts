@@ -1182,16 +1182,27 @@ export class StockMovementComponent implements OnChanges, OnDestroy {
    * State gets District indents and District gets Block / TU indents. Only
    * the location field of that level is used: a State store also has the
    * district it sits in, which must not turn it into a district destination.
+   * The place is filled only when it is in the destination list; otherwise
+   * the user picks it. TR2 checks that the destination store is the store
+   * that raised the indent, so the UI does not compare location IDs again.
    */
   private applyIndentDestination(row: any): void {
     const location = this.indentLocation(row);
     if (!location) return;
+    const listed = (key: LocationKey, value: number | null) =>
+      (this.options[key] ?? []).some(
+        (option) => value !== null && Number(option.value) === value,
+      );
     switch (this.level) {
       case 'State':
-        this.setValue('district', location.district);
+        if (listed('district', location.district)) {
+          this.setValue('district', location.district);
+        }
         break;
       case 'District':
-        this.setValue('block', location.block);
+        if (listed('block', location.block)) {
+          this.setValue('block', location.block);
+        }
         break;
       case 'National':
         // The State chosen at the top is the destination: no district or block.
@@ -1202,25 +1213,6 @@ export class StockMovementComponent implements OnChanges, OnDestroy {
         this.updateDestination();
         break;
     }
-  }
-
-  /** Against an indent the destination must be the store that raised it. */
-  private indentDestinationError(): string {
-    if (this.screen.id !== 'transfer' || !this.indentLines.length) return '';
-    const row = this.selectedIndentRow;
-    const location = this.indentLocation(row);
-    if (!location) return '';
-    const chosen = (key: LocationKey) =>
-      this.hasValue(this.values[key]) ? Number(this.values[key]) : null;
-    const matches =
-      this.level === 'State'
-        ? chosen('district') === location.district
-        : this.level === 'District'
-          ? chosen('block') === location.block
-          : chosen('district') === null && chosen('block') === null;
-    return matches
-      ? ''
-      : `Indent ${row?.indentNumber ?? ''} was raised by ${row?.fromStoreName ?? 'another store'}. Send the transfer to that store, or clear the indent.`;
   }
 
   /**
@@ -2183,7 +2175,7 @@ export class StockMovementComponent implements OnChanges, OnDestroy {
     ) {
       return 'Select each item from the list. Type at least 2 letters of the name or code to search.';
     }
-    const indentError = this.indentLineError() || this.indentDestinationError();
+    const indentError = this.indentLineError();
     if (indentError) return indentError;
     for (const line of this.lines) {
       const matchingQuantity = this.lines
