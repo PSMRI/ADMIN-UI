@@ -736,6 +736,30 @@ export class StockMovementComponent implements OnChanges, OnDestroy {
    * can be transferred, filtered by what the user typed; otherwise the last
    * L5 search (or the first page when the box is empty).
    */
+  /**
+   * Text under an empty Item list. On Transfer / Issue to Camp only items in stock are offered,
+   * so an empty first page means the store holds no stock, not a wrong search.
+   */
+  noItemText(row: FormValues): string {
+    const typed = String(row['itemSearch'] ?? '').trim();
+    const storeOnly =
+      this.screen.id === 'transfer' || this.screen.id === 'issue-to-camp';
+    if (storeOnly && !typed && !this.indentLines.length && !this.firstItemPage.length) {
+      const store = this.context?.storeName || 'this store';
+      return `${store} has no stock. Receive stock first (Transfer Receipt or Stock Entry).`;
+    }
+    return 'No item found. Check the name or code.';
+  }
+
+  /** Hint under a dropdown that loaded with nothing to pick (the Camp list of Issue to Camp). */
+  emptyOptionsHint(field: StockField, row: FormValues): string | null {
+    if (field.key !== 'camp' || !this.options['camp'] || this.optionsFor(field, row).length) {
+      return null;
+    }
+    const store = this.context?.storeName || 'this store';
+    return `No camp is mapped under ${store}. Add a facility of type "Camp" with ${store} as its parent store.`;
+  }
+
   itemOptionsFor(row: FormValues): SelectOption[] {
     if (!this.indentLines.length) return this.itemResults;
     const typed = row['item']
