@@ -1,0 +1,145 @@
+<div class="container-fluid stock-register">
+  <div class="page-header">
+    <div>
+      <h4><strong>Inventory Audit Log</strong></h4>
+      <p class="hint-text">Who did what and when. The log is read-only.</p>
+    </div>
+  </div>
+
+  <section class="stock-panel">
+    <h5 class="panel-title">Serviceline and State</h5>
+    <div class="row">
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Serviceline</mat-label>
+          <mat-select required name="serviceline" [ngModel]="serviceline" (ngModelChange)="selectServiceline($event)">
+            <mat-option *ngFor="let item of serviceLines" [value]="item">{{ item.serviceName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>State</mat-label>
+          <mat-select required name="state" [disabled]="!serviceline" [ngModel]="providerServiceMapID" (ngModelChange)="selectState($event)">
+            <mat-option *ngFor="let item of states" [value]="item.providerServiceMapID">{{ item.stateName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3" *ngIf="storeOptions.length">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Store</mat-label>
+          <mat-select required name="store" [ngModel]="usrMappingID" (ngModelChange)="selectStore($event)">
+            <mat-option *ngFor="let item of storeOptions" [value]="item.value">{{ item.label }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
+    <p class="hint-text spaced" *ngIf="!providerServiceMapID">Select a serviceline and state to load the store.</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="contextLoading">
+    <p class="empty-state">Loading your Inventory store…</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="blockedMessage">
+    <p class="empty-state" role="status">{{ blockedMessage }}</p>
+  </section>
+
+
+  <ng-container *ngIf="ready">
+    <section class="stock-panel">
+      <div class="row filter-row">
+        <div class="col-xs-12 col-sm-4 col-md-3">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>What changed</mat-label>
+            <mat-select name="entityType" [(ngModel)]="entityType">
+              <mat-option [value]="null">All</mat-option>
+              <mat-option *ngFor="let t of entityTypes" [value]="t">{{ label(t) }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Action</mat-label>
+            <input matInput name="action" [(ngModel)]="action" placeholder="e.g. UPDATE" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>User</mat-label>
+            <input matInput name="userName" [(ngModel)]="userName" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>From Date</mat-label>
+            <input matInput type="date" name="fromDate" [(ngModel)]="fromDate" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>To Date</mat-label>
+            <input matInput type="date" name="toDate" [(ngModel)]="toDate" />
+          </mat-form-field>
+        </div>
+      </div>
+      <div class="report-actions">
+        <button mat-raised-button color="primary" (click)="search()" [disabled]="loading">Search</button>
+        <button mat-stroked-button (click)="clear()" [disabled]="loading">Clear</button>
+      </div>
+    </section>
+
+    <section class="stock-panel">
+      <h5 class="panel-title">Entries <span class="count" *ngIf="loaded && !loading">({{ total }})</span></h5>
+      <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+      <div class="report-table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>User</th>
+              <th>What</th>
+              <th>ID</th>
+              <th>Action</th>
+              <th>Source</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let row of rows">
+              <tr>
+                <td>{{ row.createdDate }}</td>
+                <td>{{ row.createdBy }}</td>
+                <td>{{ label(row.entityType) }}</td>
+                <td>{{ row.entityID }}</td>
+                <td>{{ row.action }}</td>
+                <td>{{ row.source }}</td>
+                <td>
+                  <button mat-button color="primary" (click)="toggle(row)">
+                    {{ expanded === row.auditID ? "Hide" : "Old / New value" }}
+                  </button>
+                  <button mat-button *ngIf="row.hasFile" (click)="downloadFile(row)">File</button>
+                </td>
+              </tr>
+              <tr *ngIf="expanded === row.auditID">
+                <td colspan="3"><strong>Old value</strong><pre class="audit-value">{{ pretty(row.oldValue) }}</pre></td>
+                <td colspan="4"><strong>New value</strong><pre class="audit-value">{{ pretty(row.newValue) }}</pre></td>
+              </tr>
+            </ng-container>
+            <tr *ngIf="loaded && !rows.length">
+              <td colspan="7" class="empty-state">No audit entries for these filters</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <mat-paginator
+        *ngIf="total > 0"
+        [length]="total"
+        [pageIndex]="pageNo - 1"
+        [pageSize]="pageSize"
+        [pageSizeOptions]="pageSizes"
+        (page)="onPage($event)"
+      ></mat-paginator>
+    </section>
+  </ng-container>
+</div>

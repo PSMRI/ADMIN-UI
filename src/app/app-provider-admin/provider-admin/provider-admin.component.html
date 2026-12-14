@@ -13,6 +13,9 @@
       <button mat-menu-item (click)="show('27')">Employee Master</button>
       <button mat-menu-item (click)="show('28')">Language Mapping</button>
       <button mat-menu-item (click)="show('32')">Work Location Mapping</button>
+      <button mat-menu-item (click)="show('92')">
+        Clinical Specialist Work Location Mapping
+      </button>
       <button mat-menu-item (click)="show('59')">Specialist Mapping</button>
       <button mat-menu-item (click)="show('4')">
         Call Disposition Type Master
@@ -66,6 +69,7 @@
       <button mat-menu-item (click)="show('75')">
         Project Configuration Screen
       </button>
+      <button mat-menu-item (click)="show('91')">Consent Configuration</button>
     </mat-menu>
     <mat-menu #FetosenseMaster="matMenu">
       <button mat-menu-item (click)="show('70')">Device ID Master</button>
@@ -104,10 +108,14 @@
         Parking Place Sub-District Mapping
       </button>
     </mat-menu>
-    <button mat-button class="top-element">
+    <button mat-button [matMenuTriggerFor]="ReportsMenu" class="top-element">
       Reports
       <span class="caret"></span>
     </button>
+    <mat-menu #ReportsMenu="matMenu">
+      <button mat-menu-item (click)="show('98')">Inventory Reports</button>
+      <button mat-menu-item (click)="show('99')">Inventory Audit Log</button>
+    </mat-menu>
     <button mat-button [matMenuTriggerFor]="Configuration" class="top-element">
       Configuration
       <span class="caret"></span>
@@ -169,16 +177,16 @@
       <span class="caret"></span>
     </button>
     <mat-menu #Indent="matMenu">
-      <button mat-menu-item *ngIf="!isNationalAdmin" (click)="show('84')">
+      <button mat-menu-item *ngIf="!isNationalAdmin" (click)="show('93')">
         Raise Indent
       </button>
-      <button mat-menu-item *ngIf="!isNationalAdmin" (click)="show('85')">
+      <button mat-menu-item *ngIf="!isNationalAdmin" (click)="show('94')">
         My Indents
       </button>
-      <button mat-menu-item *ngIf="!isBlockAdmin" (click)="show('86')">
+      <button mat-menu-item *ngIf="!isBlockAdmin" (click)="show('95')">
         Approve Indent
       </button>
-      <button mat-menu-item (click)="show('87')">Indent Register</button>
+      <button mat-menu-item (click)="show('96')">Indent Register</button>
     </mat-menu>
     <button mat-button [matMenuTriggerFor]="stockMenu" class="top-element">
       Stock
@@ -199,6 +207,18 @@
       >
         {{ screen.title }}
       </button>
+      <button mat-menu-item (click)="show('100')">Stock Adjustment</button>
+      <button mat-menu-item (click)="show('101')">Asset Entry</button>
+    </mat-menu>
+    <button mat-button [matMenuTriggerFor]="NikshayConfig" class="top-element">
+      Nikshay Config
+      <span class="caret"></span>
+    </button>
+    <mat-menu #NikshayConfig="matMenu">
+      <button mat-menu-item [matMenuTriggerFor]="nikshayDeviceConfigMenu">Nikshay Device Config</button>
+      <button mat-menu-item [matMenuTriggerFor]="phiTransferConfigMenu">PHI Transfer Config</button>
+      <button mat-menu-item (click)="show('88')">Nikshay Beneficiary List</button>
+      <button mat-menu-item (click)="show('89')">Trigger Nikshay Job</button>
     </mat-menu>
     <mat-menu #typeMaster="matMenu">
       <button mat-menu-item (click)="show('43')">Supplier Master</button>
@@ -229,6 +249,15 @@
       <button mat-menu-item (click)="show('79')">Facility Master</button>
       <button mat-menu-item (click)="show('80')">Link Existing Facility</button>
     </mat-menu>
+    <mat-menu #nikshayDeviceConfigMenu="matMenu">
+      <button mat-menu-item (click)="show('90')">Nikshay Device Master</button>
+      <button mat-menu-item (click)="show('84')">Enroll New Device</button>
+      <button mat-menu-item (click)="show('85')">Link Existing Device</button>
+    </mat-menu>
+    <mat-menu #phiTransferConfigMenu="matMenu">
+      <button mat-menu-item (click)="show('86')">Designated PHI Master</button>
+      <button mat-menu-item (click)="show('87')">Create PHI Transfer</button>
+    </mat-menu>
 
     <div
       [ngSwitch]="Activity_Number"
@@ -244,6 +273,10 @@
           *ngIf="stockRegisterScreen as screen"
           [screen]="screen"
         ></app-stock-register>
+        <app-inventory-reports *ngSwitchCase="98"></app-inventory-reports>
+        <app-inventory-audit-log *ngSwitchCase="99"></app-inventory-audit-log>
+        <app-stock-adjustment *ngSwitchCase="100"></app-stock-adjustment>
+        <app-asset-entry *ngSwitchCase="101"></app-asset-entry>
         <app-location-serviceline-mapping
           *ngSwitchCase="1"
         ></app-location-serviceline-mapping>
@@ -252,6 +285,9 @@
         <app-work-location-mapping
           *ngSwitchCase="32"
         ></app-work-location-mapping>
+        <app-clinical-specialist-work-location-mapping
+          *ngSwitchCase="92"
+        ></app-clinical-specialist-work-location-mapping>
         <app-specialist-mapping *ngSwitchCase="59"></app-specialist-mapping>
         <app-call-disposition-type-master
           *ngSwitchCase="4"
@@ -305,6 +341,9 @@
         <app-project-configutation-screen
           *ngSwitchCase="75"
         ></app-project-configutation-screen>
+        <app-consent-configuration
+          *ngSwitchCase="91"
+        ></app-consent-configuration>
         <app-data-mapping-block-subcenter
           *ngSwitchCase="72"
         ></app-data-mapping-block-subcenter>
@@ -340,6 +379,13 @@
         <app-master-type-creation *ngSwitchCase="78"></app-master-type-creation>
         <app-facility-creation *ngSwitchCase="79"></app-facility-creation>
         <app-link-existing-facility *ngSwitchCase="80"></app-link-existing-facility>
+        <app-nikshay-device-master *ngSwitchCase="90"></app-nikshay-device-master>
+        <app-enroll-nikshay-device *ngSwitchCase="84"></app-enroll-nikshay-device>
+        <app-link-nikshay-device *ngSwitchCase="85"></app-link-nikshay-device>
+        <app-phi-master *ngSwitchCase="86"></app-phi-master>
+        <app-create-phi-transfer *ngSwitchCase="87"></app-create-phi-transfer>
+        <app-nikshay-beneficiary-list *ngSwitchCase="88"></app-nikshay-beneficiary-list>
+        <app-nikshay-job-config *ngSwitchCase="89"></app-nikshay-job-config>
         <app-item-to-facility-mapping *ngSwitchCase="81"></app-item-to-facility-mapping>
         <app-main-store-and-sub-store
           *ngSwitchCase="40"
@@ -349,23 +395,23 @@
         ></app-item-to-store-mapping>
         <app-view-store-mapping *ngSwitchCase="51"></app-view-store-mapping>
         <app-indent-page
-          *ngSwitchCase="84"
+          *ngSwitchCase="93"
           [pageTitle]="'Raise Indent'"
           [screen]="'raise'"
-          (openMyIndents)="show('85')"
+          (openMyIndents)="show('94')"
         ></app-indent-page>
         <app-indent-page
-          *ngSwitchCase="85"
+          *ngSwitchCase="94"
           [pageTitle]="'My Indents'"
           [screen]="'my'"
         ></app-indent-page>
         <app-indent-page
-          *ngSwitchCase="86"
+          *ngSwitchCase="95"
           [pageTitle]="'Approve Indent'"
           [screen]="'approve'"
         ></app-indent-page>
         <app-indent-page
-          *ngSwitchCase="87"
+          *ngSwitchCase="96"
           [pageTitle]="'Indent Register'"
           [screen]="'register'"
         ></app-indent-page>

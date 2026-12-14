@@ -115,6 +115,7 @@ export class ItemMasterComponent implements OnInit {
   edit_Uom: any;
   edit_DrugType: any;
   edit_Composition: any;
+  edit_MinStock: any;
   edit_Route: any;
   edit_Description: any;
   itemID: any;
@@ -130,6 +131,7 @@ export class ItemMasterComponent implements OnInit {
   code: any;
   name: any;
   composition: any;
+  minStock: any;
   description: any;
   route: any;
   strength: any;
@@ -277,7 +279,35 @@ export class ItemMasterComponent implements OnInit {
       );
   }
   getStatesSuccessHandeler(response: any, service: any) {
-    this.states = response.data;
+    const states = response.data ?? [];
+    // STOP-669 (BRD 2.2.K Option A): "All States" only when Serviceline = Inventory. It is saved
+    // under the first state's service mapping with allStates = true and covers every state.
+    this.states =
+      this.isInventoryService(service) && states.length
+        ? [
+            {
+              stateName: 'All States',
+              stateID: null,
+              providerServiceMapID: states[0].providerServiceMapID,
+              allStates: true,
+            },
+            ...states,
+          ]
+        : states;
+  }
+
+  /** STOP-669: Serviceline = Inventory. */
+  isInventoryService(service: any): boolean {
+    return (
+      String(service?.serviceName ?? '')
+        .trim()
+        .toLowerCase() === 'inventory'
+    );
+  }
+
+  /** STOP-669: "All States" is chosen in the State dropdown. */
+  get allStatesSelected(): boolean {
+    return !!this.state?.allStates;
   }
 
   getAllItemsList(providerServiceMapID: any) {
@@ -293,6 +323,10 @@ export class ItemMasterComponent implements OnInit {
 
   itemsSuccessHandler(itemListResponse: any) {
     console.log('All items', itemListResponse.data);
+    // STOP-669: with "All States" chosen, list only the items that cover all states
+    if (this.allStatesSelected && Array.isArray(itemListResponse.data)) {
+      itemListResponse.data = itemListResponse.data.filter((item: any) => item.allStates);
+    }
     this.itemsList = itemListResponse.data;
     console.log('itemListResponse.data', itemListResponse.data);
     this.filteredItemList.data = itemListResponse.data;
@@ -525,6 +559,7 @@ export class ItemMasterComponent implements OnInit {
     this.pharmacology = null;
     this.manufacturer = null;
     this.composition = null;
+    this.minStock = null;
     this.route = null;
     this.description = null;
     this.assetType = null;
@@ -660,9 +695,11 @@ export class ItemMasterComponent implements OnInit {
               uomID: formValue.uom.uOMID,
               isScheduledDrug: formValue.drugType,
               composition: formValue.composition,
+              minStock: this.toStock(formValue.minStock),
               routeID: formValue.route.routeID,
               createdBy: this.createdBy,
               providerServiceMapID: this.providerServiceMapID,
+              allStates: this.allStatesSelected,
               status: 'active',
               isEDL: formValue.drugName === 'Non-EDL' ? false : true,
             };
@@ -705,9 +742,11 @@ export class ItemMasterComponent implements OnInit {
         uomID: formValue.uom.uOMID,
         isScheduledDrug: formValue.drugType,
         composition: formValue.composition,
+        minStock: this.toStock(formValue.minStock),
         routeID: formValue.route.routeID,
         createdBy: this.createdBy,
         providerServiceMapID: this.providerServiceMapID,
+        allStates: this.allStatesSelected,
         status: 'active',
         isEDL: formValue.drugName === 'Non-EDL' ? false : true,
       };
@@ -820,12 +859,25 @@ export class ItemMasterComponent implements OnInit {
     this.edit_Uom = itemlist.uomID;
     this.edit_DrugType = itemlist.isScheduledDrug;
     this.edit_Composition = itemlist.composition;
+    this.edit_MinStock = itemlist.minStock;
     this.edit_Route = itemlist.routeID;
     this.edit_Description = itemlist.itemDesc;
     if (itemlist.isEDL === true) this.editDrug = 'EDL';
     else this.editDrug = 'Non-EDL';
     this.showEditForm();
   }
+  // Min Stock: whole number >= 0, or null when left empty
+  toStock(value: any) {
+    const n = Number(value);
+    return value === null ||
+      value === undefined ||
+      value === '' ||
+      isNaN(n) ||
+      n < 0
+      ? null
+      : Math.floor(n);
+  }
+
   showEditForm() {
     this.tableMode = false;
     this.showFormFlag = false;
@@ -855,6 +907,10 @@ export class ItemMasterComponent implements OnInit {
   update(editItemCreationForm: any) {
     // debugger;
     const updateItemObject: any = {
+      itemName: String(editItemCreationForm.name ?? '').trim(),
+      strength: String(editItemCreationForm.strength ?? '').trim(),
+      uomID: editItemCreationForm.uom,
+      itemFormID: editItemCreationForm.dose,
       itemDesc: editItemCreationForm.description,
       isMedical: editItemCreationForm.itemType,
       itemCategoryID: editItemCreationForm.category,
@@ -864,6 +920,7 @@ export class ItemMasterComponent implements OnInit {
       providerServiceMapID: this.providerServiceMapID,
       modifiedBy: this.createdBy,
       itemID: this.itemID,
+      minStock: this.toStock(editItemCreationForm.minStock),
       sctCode: this.editSnomedCode,
       sctTerm: this.editSnomedName,
     };
@@ -1028,6 +1085,7 @@ export class EditItemMasterModalComponent implements OnInit {
   uom: any;
   drugType: any;
   composition: any;
+  minStock: any;
   route: any;
   description: any;
 
@@ -1164,6 +1222,7 @@ export class EditItemMasterModalComponent implements OnInit {
     this.uom = this.data.uomID;
     this.drugType = this.data.isScheduledDrug;
     this.composition = this.data.composition;
+    this.minStock = this.data.minStock;
     this.route = this.data.routeID;
     this.description = this.data.itemDesc;
   }
@@ -1185,6 +1244,12 @@ export class EditItemMasterModalComponent implements OnInit {
       uomID: this.uom,
       isScheduledDrug: this.drugType,
       composition: this.composition,
+      minStock:
+        this.minStock === null ||
+        this.minStock === undefined ||
+        this.minStock === ''
+          ? null
+          : Math.max(0, Math.floor(Number(this.minStock))),
       routeID: this.route,
       status: 'active',
       providerServiceMapID: this.data.providerServiceMapID,

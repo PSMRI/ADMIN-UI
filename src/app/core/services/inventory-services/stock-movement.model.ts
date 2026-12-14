@@ -57,6 +57,62 @@ export interface StoreContext {
 }
 
 /** L2 */
+/** STOP-678: Asset Category Master row (assetManagement/getAll). */
+export interface AssetCategory {
+  assetCategoryId: number;
+  assetType: string;
+  assetCode: string;
+  assetName: string;
+  status?: string;
+  deleted?: boolean;
+}
+
+/** STOP-678: one unit row of an asset entry. */
+export interface AssetUnitRow {
+  assetId?: number;
+  serialNumber: string;
+  warrantyUpTo?: string | null;
+  itemsInsideBox?: string | null;
+  remarks?: string | null;
+  status?: string;
+}
+
+/** STOP-678: asset invoice header, as saved or listed (price only for National roles). */
+export interface AssetEntry {
+  assetEntryId: number;
+  assetCategoryId: number;
+  manufacturerId: number;
+  supplierId: number;
+  invoiceNumber: string;
+  invoiceDate: string;
+  purchaseOrderNumber?: string | null;
+  model: string;
+  quantity: number;
+  totalPrice?: number;
+  perItemRate?: number;
+  facilityId: number;
+  storeName?: string;
+  remarks?: string | null;
+  createdBy?: string;
+  createdDate?: string;
+  units?: AssetUnitRow[];
+}
+
+export interface AssetEntryRequest {
+  usrMappingId?: number | null;
+  assetCategoryId: number;
+  manufacturerId: number;
+  supplierId: number;
+  invoiceNumber: string;
+  invoiceDate: string;
+  purchaseOrderNumber?: string | null;
+  model: string;
+  quantity: number;
+  totalPrice: number;
+  remarks?: string | null;
+  units: AssetUnitRow[];
+}
+
 export interface Manufacturer {
   manufacturerID: number;
   manufacturerCode: string;
@@ -567,4 +623,84 @@ export interface ConsumptionReport {
   totalIssuedQty: number;
   totalReturnedQty: number;
   totalConsumedQty: number;
+}
+
+// ---- E10 reports and E9 audit log / stock adjustment ----
+
+export interface ReportColumn {
+  key: string;
+  label: string;
+}
+
+/** GET /inventoryReports/{report} */
+export interface InventoryReportPage {
+  report: string;
+  title: string;
+  filters: Record<string, unknown>;
+  columns: ReportColumn[];
+  summary?: Record<string, unknown>;
+  pageNo: number;
+  pageSize: number;
+  totalRecords: number;
+  rows: Record<string, unknown>[];
+}
+
+export interface AuditLogEntry {
+  auditID: number;
+  entityType: string;
+  entityID: number | null;
+  action: string;
+  oldValue: string | null;
+  newValue: string | null;
+  createdBy: string;
+  createdDate: string;
+  userID?: number | null;
+  stateID?: number | null;
+  districtID?: number | null;
+  facilityID?: number | null;
+  source?: string | null;
+  fileName?: string | null;
+  hasFile?: boolean;
+}
+
+/** GET /inventoryAudit/list */
+export interface AuditLogPage {
+  pageNo: number;
+  pageSize: number;
+  totalRecords: number;
+  rows: AuditLogEntry[];
+}
+
+export type AdjustmentType = 'Damage' | 'Expiry' | 'Loss';
+
+export interface StockAdjustmentRequest {
+  adjustmentType: AdjustmentType;
+  itemID: number;
+  batchNo: string | null;
+  quantity: number;
+  reason: string;
+}
+
+export interface StockAdjustmentSaved {
+  adjustmentID: number;
+  adjustmentNo: string;
+  ledgerID: number;
+  adjustmentType: string;
+  quantity: number;
+}
+
+export interface StockAdjustment {
+  adjustmentID: number;
+  adjustmentNo: string;
+  date: string;
+  itemID: number;
+  itemName: string;
+  batchNo: string | null;
+  expiryDate: string | null;
+  adjustmentType: string;
+  quantity: number;
+  reason: string;
+  createdBy: string;
+  ledgerID: number | null;
+  reversed: boolean;
 }

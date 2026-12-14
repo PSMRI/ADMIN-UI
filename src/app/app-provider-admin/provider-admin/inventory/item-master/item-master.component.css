@@ -202,3 +202,14 @@
     flex-direction: column;
   }
 }
+
+/* STOP-669: item that covers all states */
+.all-states-badge {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  background: #e8eaf6;
+  color: #283593;
+  white-space: nowrap;
+}

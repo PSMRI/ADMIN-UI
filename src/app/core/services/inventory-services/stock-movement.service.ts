@@ -20,7 +20,7 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../config/config.service';
 import {
@@ -63,6 +63,14 @@ import {
   TransferSaved,
   TransferSummary,
   UploadedDocument,
+  InventoryReportPage,
+  AuditLogPage,
+  StockAdjustmentRequest,
+  StockAdjustmentSaved,
+  StockAdjustment,
+  AssetCategory,
+  AssetEntry,
+  AssetEntryRequest,
 } from './stock-movement.model';
 
 export interface ListFilter {
@@ -380,6 +388,124 @@ export class StockMovementService {
     return this.http.post<ApiResponse<ConsumptionReport>>(
       this.report_Base_Url + 'consumption',
       this.withMapping(filter),
+    );
+  }
+
+  // ---- E10 reports (/inventoryReports) and E9 audit log, adjustment, reversal ----
+
+  /** One report: columns, filters and a page of rows. */
+  getInventoryReport(
+    report: string,
+    filters: Record<string, unknown>,
+  ): Observable<ApiResponse<InventoryReportPage>> {
+    return this.http.get<ApiResponse<InventoryReportPage>>(
+      this.basepaths.getAdminBaseUrl() + 'inventoryReports/' + report,
+      { params: this.params(filters) },
+    );
+  }
+
+  /** The whole report as Excel or PDF (a JSON envelope when it fails). */
+  exportInventoryReport(
+    report: string,
+    filters: Record<string, unknown>,
+    format: 'xlsx' | 'pdf',
+  ): Observable<HttpResponse<Blob>> {
+    return this.http.get(
+      this.basepaths.getAdminBaseUrl() + 'inventoryReports/' + report + '/export',
+      {
+        params: this.params({ ...filters, format }),
+        responseType: 'blob',
+        observe: 'response',
+      },
+    );
+  }
+
+  /** S9.3 audit log (Super Admin, Inventory Super Admin, State Admin). */
+  getAuditLog(
+    filters: Record<string, unknown>,
+  ): Observable<ApiResponse<AuditLogPage>> {
+    return this.http.get<ApiResponse<AuditLogPage>>(
+      this.basepaths.getAdminBaseUrl() + 'inventoryAudit/list',
+      { params: this.params(filters) },
+    );
+  }
+
+  /** File kept with a bulk upload audit entry. */
+  downloadAuditFile(auditID: number): Observable<Blob> {
+    return this.http.get(
+      this.basepaths.getAdminBaseUrl() + 'inventoryAudit/file/' + auditID,
+      { params: this.params({}), responseType: 'blob' },
+    );
+  }
+
+  /** S9.4 damage / expiry / loss taken out of the store. */
+  saveAdjustment(
+    body: StockAdjustmentRequest,
+  ): Observable<ApiResponse<StockAdjustmentSaved>> {
+    return this.post('adjustment/save', body);
+  }
+
+  listAdjustments(filter: {
+    fromDate?: string;
+    toDate?: string;
+  }): Observable<ApiResponse<{ rows: StockAdjustment[] }>> {
+    return this.post('adjustment/list', filter);
+  }
+
+  /** A correction is a reversal entry, never an edit. */
+  reverseLedger(
+    ledgerID: number,
+    reason: string,
+  ): Observable<ApiResponse<{ ledgerID: number; reversedLedgerID: number }>> {
+    return this.post('ledger/reverse', { ledgerID, reason });
+  }
+
+  /** Query parameters without empty values, with the store mapping (usrMappingId). */
+  private params(filters: Record<string, unknown>): HttpParams {
+    let params = new HttpParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== null && value !== undefined && value !== '') {
+        params = params.set(key, String(value));
+      }
+    });
+    if (this.usrMappingID !== null) {
+      params = params.set('usrMappingId', String(this.usrMappingID));
+    }
+    return params;
+  }
+
+  // STOP-678 Asset Entry (assetManagement/*)
+  private get assetBaseUrl(): string {
+    return this.basepaths.getAdminBaseUrl() + 'assetManagement/';
+  }
+
+  getAssetCategories(): Observable<ApiResponse<AssetCategory[] | string>> {
+    return this.http.get<ApiResponse<AssetCategory[] | string>>(this.assetBaseUrl + 'getAll');
+  }
+
+  saveAssetEntry(request: AssetEntryRequest): Observable<ApiResponse<AssetEntry | string>> {
+    return this.http.post<ApiResponse<AssetEntry | string>>(this.assetBaseUrl + 'entry/save', {
+      ...request,
+      usrMappingId: this.usrMappingID,
+    });
+  }
+
+  listAssetEntries(): Observable<ApiResponse<AssetEntry[] | string>> {
+    let params = new HttpParams();
+    if (this.usrMappingID !== null) {
+      params = params.set('usrMappingId', String(this.usrMappingID));
+    }
+    return this.http.get<ApiResponse<AssetEntry[] | string>>(this.assetBaseUrl + 'entry/getAll', { params });
+  }
+
+  getAssetUnits(assetEntryId: number): Observable<ApiResponse<AssetEntry | string>> {
+    let params = new HttpParams();
+    if (this.usrMappingID !== null) {
+      params = params.set('usrMappingId', String(this.usrMappingID));
+    }
+    return this.http.get<ApiResponse<AssetEntry | string>>(
+      this.assetBaseUrl + 'entry/' + assetEntryId + '/units',
+      { params },
     );
   }
 
