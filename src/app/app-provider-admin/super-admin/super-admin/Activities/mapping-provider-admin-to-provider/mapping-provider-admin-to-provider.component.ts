@@ -49,6 +49,7 @@ export class MappingProviderAdminToProviderComponent
     'State',
     'District',
     'Block',
+    'Store',
     'edit',
     'action',
   ];
@@ -574,6 +575,8 @@ export class MappingProviderAdminToProviderComponent
         stateNames: this.joinNames(shown.map((r: any) => r.stateName)),
         districtNames: this.joinNames(shown.map((r: any) => r.districtName)),
         blockNames: this.joinNames(shown.map((r: any) => r.blockName)),
+        // read-only: the Inventory store each mapped location uses (from the API)
+        storeNames: this.joinNames(shown.map((r: any) => r.storeName)),
       });
     });
     return result;
@@ -1427,7 +1430,8 @@ export class MappingProviderAdminToProviderComponent
             key === 'serviceName' ||
             key === 'stateNames' ||
             key === 'districtNames' ||
-            key === 'blockNames'
+            key === 'blockNames' ||
+            key === 'storeNames'
           ) {
             const value: string = '' + item[key];
             if (value.toLowerCase().indexOf(searchTerm.toLowerCase()) >= 0) {
