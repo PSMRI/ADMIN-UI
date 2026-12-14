@@ -1,0 +1,287 @@
+<div class="container-fluid stock-register">
+  <div class="page-header">
+    <div>
+      <h4><strong>Inventory Reports</strong></h4>
+      <p class="hint-text" *ngIf="context">
+        {{ context.storeName || "All stores" }}{{ level ? " · " + level + " level" : "" }} · your stores and everything below
+      </p>
+    </div>
+  </div>
+
+  <section class="stock-panel">
+    <h5 class="panel-title">Serviceline and State</h5>
+    <div class="row">
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Serviceline</mat-label>
+          <mat-select required name="serviceline" [ngModel]="serviceline" (ngModelChange)="selectServiceline($event)">
+            <mat-option *ngFor="let item of serviceLines" [value]="item">{{ item.serviceName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>State</mat-label>
+          <mat-select required name="state" [disabled]="!serviceline" [ngModel]="providerServiceMapID" (ngModelChange)="selectState($event)">
+            <mat-option *ngFor="let item of states" [value]="item.providerServiceMapID">{{ item.stateName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3" *ngIf="storeOptions.length">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Store</mat-label>
+          <mat-select required name="store" [ngModel]="usrMappingID" (ngModelChange)="selectStore($event)">
+            <mat-option *ngFor="let item of storeOptions" [value]="item.value">{{ item.label }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
+    <p class="hint-text spaced" *ngIf="!providerServiceMapID">Select a serviceline and state to load the store.</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="contextLoading">
+    <p class="empty-state">Loading your Inventory store…</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="blockedMessage">
+    <p class="empty-state" role="status">{{ blockedMessage }}</p>
+  </section>
+
+
+  <ng-container *ngIf="ready">
+    <section class="stock-panel">
+      <div class="row">
+        <div class="col-xs-12 col-sm-6 col-md-4">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Report</mat-label>
+            <mat-select name="report" [ngModel]="reportId" (ngModelChange)="selectReport($event)">
+              <mat-optgroup *ngFor="let g of groups" [label]="g">
+                <mat-option *ngFor="let r of reportsOf(g)" [value]="r.id">{{ r.title }}</mat-option>
+              </mat-optgroup>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-6 col-md-8">
+          <p class="hint-text spaced">{{ report.hint }}</p>
+        </div>
+      </div>
+
+      <div class="row filter-row">
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('month')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Month</mat-label>
+            <input matInput type="month" name="month" [(ngModel)]="f['month']" />
+          </mat-form-field>
+        </div>
+        <ng-container *ngIf="has('dates')">
+          <div class="col-xs-12 col-sm-4 col-md-2">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>From Date</mat-label>
+              <input matInput type="date" name="fromDate" [(ngModel)]="f['fromDate']" />
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-4 col-md-2">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>To Date</mat-label>
+              <input matInput type="date" name="toDate" [(ngModel)]="f['toDate']" />
+            </mat-form-field>
+          </div>
+        </ng-container>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('level')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Level</mat-label>
+            <mat-select name="level" [(ngModel)]="f['level']">
+              <mat-option [value]="null">All levels</mat-option>
+              <mat-option *ngFor="let l of levels" [value]="l">{{ l }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="showState">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>State</mat-label>
+            <mat-select name="stateID" [ngModel]="f['stateID']" (ngModelChange)="selectStateFilter($event)">
+              <mat-option [value]="null">All states</mat-option>
+              <mat-option *ngFor="let o of stateOptions" [value]="o.value">{{ o.label }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="showDistrict">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>District</mat-label>
+            <mat-select name="districtID" [ngModel]="f['districtID']" (ngModelChange)="selectDistrictFilter($event)">
+              <mat-option [value]="null">All districts</mat-option>
+              <mat-option *ngFor="let o of districtOptions" [value]="o.value">{{ o.label }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="showBlock">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Block / TU</mat-label>
+            <mat-select name="blockID" [(ngModel)]="f['blockID']">
+              <mat-option [value]="null">All blocks / TUs</mat-option>
+              <mat-option *ngFor="let o of blockOptions" [value]="o.value">{{ o.label }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('itemClass')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Item Class</mat-label>
+            <mat-select name="itemClass" [(ngModel)]="f['itemClass']">
+              <mat-option [value]="null">All</mat-option>
+              <mat-option *ngFor="let c of itemClasses" [value]="c">{{ c }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('monthsAhead')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Months Ahead</mat-label>
+            <input matInput type="number" min="1" max="24" name="monthsAhead" [(ngModel)]="f['monthsAhead']" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('days')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>{{ reportId === "pendingReceipts" ? "Days Pending More Than" : "Days to Expiry" }}</mat-label>
+            <input matInput type="number" min="0" name="days" [(ngModel)]="f['days']" [placeholder]="reportId === 'pendingReceipts' ? '7' : 'Category alert days'" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('warrantyDays')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Warranty Ends Within</mat-label>
+            <mat-select name="warrantyDays" [(ngModel)]="f['days']">
+              <mat-option [value]="30">30 days</mat-option>
+              <mat-option [value]="60">60 days</mat-option>
+              <mat-option [value]="90">90 days</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('expiryStatus')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Status</mat-label>
+            <mat-select name="expiryStatus" [(ngModel)]="f['status']">
+              <mat-option [value]="null">All</mat-option>
+              <mat-option value="NearExpiry">Near expiry</mat-option>
+              <mat-option value="Expired">Expired</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('transferStatus')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Status</mat-label>
+            <mat-select name="transferStatus" [(ngModel)]="f['status']">
+              <mat-option [value]="null">All</mat-option>
+              <mat-option value="In Transit">In Transit</mat-option>
+              <mat-option value="Partially Received">Partially Received</mat-option>
+              <mat-option value="Received">Received</mat-option>
+              <mat-option value="Cancelled">Cancelled</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('reason')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Reason</mat-label>
+            <input matInput name="reason" [(ngModel)]="f['reason']" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('closure')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Closure</mat-label>
+            <mat-select name="closure" [(ngModel)]="f['status']">
+              <mat-option [value]="null">All</mat-option>
+              <mat-option value="Open">Open</mat-option>
+              <mat-option value="WrittenOff">Written off</mat-option>
+              <mat-option value="Redispatched">Redispatched</mat-option>
+              <mat-option value="Returned">Returned</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('approval')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Approval</mat-label>
+            <mat-select name="approval" [(ngModel)]="f['status']">
+              <mat-option [value]="null">All</mat-option>
+              <mat-option value="Pending">Pending</mat-option>
+              <mat-option value="Approved">Approved</mat-option>
+              <mat-option value="Rejected">Rejected</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('assetType')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Type of Asset</mat-label>
+            <mat-select name="assetType" [(ngModel)]="f['assetType']">
+              <mat-option [value]="null">All</mat-option>
+              <mat-option value="Medical Assets">Medical Assets</mat-option>
+              <mat-option value="IT Assets">IT Assets</mat-option>
+              <mat-option value="General Assets">General Assets</mat-option>
+              <mat-option value="Electrical Assets">Electrical Assets</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('role')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Role</mat-label>
+            <input matInput name="role" [(ngModel)]="f['role']" placeholder="Exact role name" />
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('userStatus')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Status</mat-label>
+            <mat-select name="userStatus" [(ngModel)]="f['status']">
+              <mat-option [value]="null">All</mat-option>
+              <mat-option value="Active">Active</mat-option>
+              <mat-option value="Inactive">Inactive</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('userName')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Uploaded By</mat-label>
+            <input matInput name="userName" [(ngModel)]="f['userName']" />
+          </mat-form-field>
+        </div>
+      </div>
+
+      <div class="report-actions">
+        <button mat-raised-button color="primary" (click)="run()" [disabled]="loading">View Report</button>
+        <button mat-stroked-button (click)="resetFilters(); run()" [disabled]="loading">Clear Filters</button>
+        <span class="spacer"></span>
+        <button mat-stroked-button (click)="export('xlsx')" [disabled]="exporting || !page?.totalRecords">Export Excel</button>
+        <button mat-stroked-button (click)="export('pdf')" [disabled]="exporting || !page?.totalRecords">Export PDF</button>
+      </div>
+    </section>
+
+    <section class="stock-panel">
+      <h5 class="panel-title">
+        {{ page?.title || report.title }}
+        <span class="count" *ngIf="page && !loading">({{ page.totalRecords }})</span>
+      </h5>
+      <p class="hint-text" *ngIf="summaryText()">{{ summaryText() }}</p>
+      <mat-progress-bar *ngIf="loading || exporting" mode="indeterminate"></mat-progress-bar>
+      <div class="report-table-wrap" *ngIf="page">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th *ngFor="let c of page.columns">{{ c.label }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of page.rows">
+              <td *ngFor="let c of page.columns">{{ cell(row, c.key) }}</td>
+            </tr>
+            <tr *ngIf="!page.rows.length">
+              <td [attr.colspan]="page.columns.length" class="empty-state">No records for these filters</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <mat-paginator
+        *ngIf="page && page.totalRecords > 0"
+        [length]="page.totalRecords"
+        [pageIndex]="pageNo - 1"
+        [pageSize]="pageSize"
+        [pageSizeOptions]="pageSizes"
+        (page)="onPage($event)"
+      ></mat-paginator>
+    </section>
+  </ng-container>
+</div>
