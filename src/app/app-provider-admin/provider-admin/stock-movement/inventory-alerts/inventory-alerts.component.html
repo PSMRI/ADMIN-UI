@@ -1,0 +1,85 @@
+<div class="container-fluid stock-register">
+  <div class="page-header">
+    <div>
+      <h4><strong>Alerts</strong></h4>
+      <p class="hint-text" *ngIf="context?.storeName">{{ context?.storeName }} · {{ level }} level</p>
+    </div>
+  </div>
+
+  <section class="stock-panel">
+    <h5 class="panel-title">Serviceline and State</h5>
+    <div class="row">
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Serviceline</mat-label>
+          <mat-select required name="serviceline" [ngModel]="serviceline" (ngModelChange)="selectServiceline($event)">
+            <mat-option *ngFor="let item of serviceLines" [value]="item">{{ item.serviceName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>State</mat-label>
+          <mat-select required name="state" [disabled]="!serviceline" [ngModel]="providerServiceMapID" (ngModelChange)="selectState($event)">
+            <mat-option *ngFor="let item of states" [value]="item.providerServiceMapID">{{ item.stateName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3" *ngIf="storeOptions.length">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Store</mat-label>
+          <mat-select required name="store" [ngModel]="usrMappingID" (ngModelChange)="selectStore($event)">
+            <mat-option *ngFor="let item of storeOptions" [value]="item.value">{{ item.label }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
+    <p class="hint-text spaced" *ngIf="!providerServiceMapID">Select a serviceline and state to load the store.</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="contextLoading">
+    <p class="empty-state">Loading your Inventory store…</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="blockedMessage">
+    <p class="empty-state" role="status">{{ blockedMessage }}</p>
+  </section>
+
+  <ng-container *ngIf="ready">
+    <section class="stock-panel">
+      <h5 class="panel-title">Alerts of this store <span class="count" *ngIf="!loading">({{ unread }} unread)</span></h5>
+      <p class="hint-text">An alert is sent once when a transfer is not received within 7 days, to the sending store, the receiving store and the receiving store's parent, and when a discrepancy is not closed within 7 days. See Reports › Pending Receipts for all pending transfers.</p>
+      <div class="report-actions">
+        <mat-checkbox name="unreadOnly" [(ngModel)]="unreadOnly" (ngModelChange)="load()">Unread only</mat-checkbox>
+        <button mat-stroked-button (click)="load()" [disabled]="loading">Refresh</button>
+        <button mat-raised-button color="primary" (click)="markAll()" [disabled]="loading || !unread">Mark all read</button>
+      </div>
+      <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+      <div class="report-table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Alert</th>
+              <th>Message</th>
+              <th>Status now</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of rows" [style.font-weight]="r.read ? 'normal' : 'bold'">
+              <td>{{ r.createdDate | slice: 0 : 10 }}</td>
+              <td>{{ typeLabel(r.alertType) }}</td>
+              <td>{{ r.message }}</td>
+              <td>{{ r.currentStatus || "-" }}<span *ngIf="r.resolved"> ✓</span></td>
+              <td><button mat-button *ngIf="!r.read" (click)="markRead(r)">Mark read</button></td>
+            </tr>
+            <tr *ngIf="!loading && !rows.length">
+              <td colspan="5" class="empty-state">No alerts</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+</div>

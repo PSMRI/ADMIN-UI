@@ -210,6 +210,7 @@
       <button mat-menu-item (click)="show('100')">Stock Adjustment</button>
       <button mat-menu-item (click)="show('101')">Asset Entry</button>
       <button mat-menu-item (click)="show('102')">Opening Balance</button>
+      <button mat-menu-item (click)="show('104')">Alerts</button>
     </mat-menu>
     <button mat-button [matMenuTriggerFor]="NikshayConfig" class="top-element">
       Nikshay Config
@@ -279,6 +280,7 @@
         <app-stock-adjustment *ngSwitchCase="100"></app-stock-adjustment>
         <app-asset-entry *ngSwitchCase="101"></app-asset-entry>
         <app-opening-balance *ngSwitchCase="102"></app-opening-balance>
+        <app-inventory-alerts *ngSwitchCase="104"></app-inventory-alerts>
         <app-location-serviceline-mapping
           *ngSwitchCase="1"
         ></app-location-serviceline-mapping>

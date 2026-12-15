@@ -73,6 +73,7 @@ import {
   AssetEntryRequest,
   OpeningBalanceLine,
   OpeningBalanceRow,
+  InventoryAlert,
 } from './stock-movement.model';
 
 export interface ListFilter {
@@ -533,6 +534,19 @@ export class StockMovementService {
       this.assetBaseUrl + 'entry/' + assetEntryId + '/units',
       { params },
     );
+  }
+
+  // STOP-690 Alerts
+  listAlerts(unreadOnly = false): Observable<ApiResponse<{ storeID: number; unread: number; rows: InventoryAlert[] }>> {
+    return this.post('alert/list', { unreadOnly });
+  }
+
+  countAlerts(): Observable<ApiResponse<{ unread: number }>> {
+    return this.post('alert/count', {});
+  }
+
+  markAlertsRead(body: { alertIDs?: number[]; all?: boolean }): Observable<ApiResponse<{ marked: number; unread: number }>> {
+    return this.post('alert/read', body);
   }
 
   private post<T>(
