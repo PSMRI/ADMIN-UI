@@ -1,0 +1,262 @@
+:host {
+  display: block;
+}
+.stock-register {
+  padding-top: 12px;
+  /* Clears the app's fixed footer (custom.css .footer), as on the stock screens. */
+  padding-bottom: 64px;
+}
+
+/* Page header (same look as the stock screens) */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.page-header h4 {
+  margin: 0 0 2px;
+}
+.hint-text {
+  color: #5f6b7a;
+  font-size: 12px;
+  margin: 0;
+}
+.hint-text.spaced {
+  margin: 4px 0 12px;
+}
+
+/* Panels */
+.stock-panel {
+  background: #fff;
+  border: 1px solid #dde3ea;
+  border-radius: 6px;
+  padding: 16px 20px 8px;
+  margin-bottom: 16px;
+}
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.panel-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f2d3d;
+  margin: 0 0 12px;
+}
+.panel-header .panel-title {
+  margin: 0;
+}
+.count {
+  color: #5f6b7a;
+  font-weight: 400;
+}
+.sub-section {
+  border-top: 1px solid #e3e8ee;
+  margin-top: 8px;
+  padding-top: 16px;
+}
+.sub-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1f2d3d;
+  margin: 0 0 10px;
+}
+
+/* Read-only values */
+.info-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  background: #f5f7fa;
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin: 0 0 16px;
+}
+.info-strip dt {
+  font-size: 11px;
+  font-weight: 400;
+  color: #5f6b7a;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.info-strip dd {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2d3d;
+  margin: 2px 0 0;
+}
+
+/* Status badges */
+.status-badge {
+  display: inline-block;
+  border-radius: 10px;
+  padding: 1px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #e8edf3;
+  color: #33475b;
+  white-space: nowrap;
+}
+.status-pending {
+  background: #fff4de;
+  color: #8a5a00;
+}
+.status-approved {
+  background: #e3f4e6;
+  color: #1e6b2e;
+}
+.status-rejected {
+  background: #fde8e8;
+  color: #a42328;
+}
+
+/* Filters */
+.filter-row {
+  align-items: center;
+}
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  margin-bottom: 16px;
+}
+.filter-actions-end {
+  justify-content: flex-end;
+}
+
+/* Tables */
+.register-table th {
+  font-size: 12px;
+  color: #5f6b7a;
+  white-space: nowrap;
+}
+.register-table td {
+  vertical-align: middle;
+}
+.sub-text {
+  font-size: 12px;
+  color: #5f6b7a;
+}
+.selected-row td {
+  background: #eaf2fb;
+}
+.overdue {
+  color: #a42328;
+  font-weight: 700;
+}
+.empty-row {
+  text-align: center;
+  color: #5f6b7a;
+  padding: 24px !important;
+}
+.clickable {
+  cursor: pointer;
+}
+.toggle-cell {
+  width: 32px;
+  color: #5f6b7a;
+}
+.batch-row > td {
+  background: #f9fbfd;
+}
+.batch-table {
+  margin: 0;
+  background: transparent;
+}
+.empty-state {
+  text-align: center;
+  color: #5f6b7a;
+  border: 1px dashed #cfd7e0;
+  border-radius: 4px;
+  padding: 24px;
+  margin-bottom: 12px;
+}
+.warning-text {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #8a5a00;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 0;
+}
+.overdue-note {
+  margin-bottom: 12px;
+}
+
+/* Summary tiles */
+.summary-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid #dde3ea;
+  border-left: 3px solid #1976d2;
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+.tile-warning {
+  border-left-color: #e0a100;
+}
+.tile-label {
+  font-size: 11px;
+  color: #5f6b7a;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.tile-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1f2d3d;
+}
+
+/* Receipts of a transfer */
+.receipt-block + .receipt-block {
+  border-top: 1px dashed #dde3ea;
+  padding-top: 12px;
+}
+
+/* Report totals */
+.total-row td {
+  font-weight: 700;
+  border-top: 2px solid #dde3ea;
+}
+
+/* Actions */
+.review-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* Transfer receipt */
+.location {
+  color: #5f6b7a;
+  font-weight: 400;
+}
+.signatures {
+  display: flex;
+  justify-content: space-between;
+  margin: 40px 0 16px;
+}
+.signatures span {
+  border-top: 1px solid #1f2d3d;
+  min-width: 160px;
+  padding-top: 6px;
+  text-align: center;
+}

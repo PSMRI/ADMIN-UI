@@ -28,6 +28,13 @@ import { CreateStoreMappingComponent } from './store-mapping/create-store-mappin
 import { MasterTypeCreationComponent } from './facility-hierarchy/master-type-creation/master-type-creation.component';
 import { FacilityCreationComponent } from './facility-hierarchy/facility-creation/facility-creation.component';
 import { ItemToFacilityMappingComponent } from './item-to-facility-mapping/item-to-facility-mapping.component';
+import { AssetListComponent } from './Asset_Master/asset-list/asset-list.component';
+import { IndentPageComponent } from './indent/indent-page/indent-page.component';
+import { RaiseIndentComponent } from './indent/raise-indent/raise-indent.component';
+import { MyIndentsComponent } from './indent/my-indents/my-indents.component';
+import { IndentDetailComponent } from './indent/indent-detail/indent-detail.component';
+import { IndentRegisterComponent } from './indent/indent-register/indent-register.component';
+import { ApproveIndentsComponent } from './indent/approve-indents/approve-indents.component';
 
 @NgModule({
   declarations: [
@@ -52,6 +59,13 @@ import { ItemToFacilityMappingComponent } from './item-to-facility-mapping/item-
     MasterTypeCreationComponent,
     FacilityCreationComponent,
     ItemToFacilityMappingComponent,
+    AssetListComponent,
+    IndentPageComponent,
+    RaiseIndentComponent,
+    MyIndentsComponent,
+    IndentDetailComponent,
+    IndentRegisterComponent,
+    ApproveIndentsComponent,
   ],
   imports: [
     CommonModule,
@@ -84,6 +98,8 @@ import { ItemToFacilityMappingComponent } from './item-to-facility-mapping/item-
     MasterTypeCreationComponent,
     FacilityCreationComponent,
     ItemToFacilityMappingComponent,
+    AssetListComponent,
+    IndentPageComponent,
   ],
 })
 export class InventoryModule {}

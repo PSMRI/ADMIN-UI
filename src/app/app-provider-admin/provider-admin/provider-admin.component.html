@@ -108,10 +108,14 @@
         Parking Place Sub-District Mapping
       </button>
     </mat-menu>
-    <button mat-button class="top-element">
+    <button mat-button [matMenuTriggerFor]="ReportsMenu" class="top-element">
       Reports
       <span class="caret"></span>
     </button>
+    <mat-menu #ReportsMenu="matMenu">
+      <button mat-menu-item (click)="show('98')">Inventory Reports</button>
+      <button mat-menu-item (click)="show('99')">Inventory Audit Log</button>
+    </mat-menu>
     <button mat-button [matMenuTriggerFor]="Configuration" class="top-element">
       Configuration
       <span class="caret"></span>
@@ -168,6 +172,44 @@
     <mat-menu #Inventory="matMenu">
       <button mat-menu-item [matMenuTriggerFor]="typeMaster">Master</button>
     </mat-menu>
+    <button mat-button [matMenuTriggerFor]="Indent" class="top-element">
+      Indent
+      <span class="caret"></span>
+    </button>
+    <mat-menu #Indent="matMenu">
+      <button mat-menu-item *ngIf="!isNationalAdmin" (click)="show('93')">
+        Raise Indent
+      </button>
+      <button mat-menu-item *ngIf="!isNationalAdmin" (click)="show('94')">
+        My Indents
+      </button>
+      <button mat-menu-item *ngIf="!isBlockAdmin" (click)="show('95')">
+        Approve Indent
+      </button>
+      <button mat-menu-item (click)="show('96')">Indent Register</button>
+    </mat-menu>
+    <button mat-button [matMenuTriggerFor]="stockMenu" class="top-element">
+      Stock
+      <span class="caret"></span>
+    </button>
+    <mat-menu #stockMenu="matMenu">
+      <button
+        mat-menu-item
+        *ngFor="let screen of menuStockScreens"
+        (click)="show(screen.id)"
+      >
+        {{ screen.title }}
+      </button>
+      <button
+        mat-menu-item
+        *ngFor="let screen of menuStockRegisterScreens"
+        (click)="show(screen.id)"
+      >
+        {{ screen.title }}
+      </button>
+      <button mat-menu-item (click)="show('100')">Stock Adjustment</button>
+      <button mat-menu-item (click)="show('101')">Asset Entry</button>
+    </mat-menu>
     <button mat-button [matMenuTriggerFor]="NikshayConfig" class="top-element">
       Nikshay Config
       <span class="caret"></span>
@@ -200,6 +242,7 @@
       <button mat-menu-item (click)="show('51')">
         Van/Parking Place to Store Mapping
       </button>
+      <button mat-menu-item (click)="show('52')">Assets Master</button>
     </mat-menu>
     <mat-menu #facilityHierarchyMenu="matMenu">
       <button mat-menu-item (click)="show('78')">Facility Type Master</button>
@@ -222,6 +265,18 @@
       style="margin-left: unset !important"
     >
       <div>
+        <app-stock-movement
+          *ngIf="stockScreen as screen"
+          [screen]="screen"
+        ></app-stock-movement>
+        <app-stock-register
+          *ngIf="stockRegisterScreen as screen"
+          [screen]="screen"
+        ></app-stock-register>
+        <app-inventory-reports *ngSwitchCase="98"></app-inventory-reports>
+        <app-inventory-audit-log *ngSwitchCase="99"></app-inventory-audit-log>
+        <app-stock-adjustment *ngSwitchCase="100"></app-stock-adjustment>
+        <app-asset-entry *ngSwitchCase="101"></app-asset-entry>
         <app-location-serviceline-mapping
           *ngSwitchCase="1"
         ></app-location-serviceline-mapping>
@@ -339,6 +394,27 @@
           *ngSwitchCase="42"
         ></app-item-to-store-mapping>
         <app-view-store-mapping *ngSwitchCase="51"></app-view-store-mapping>
+        <app-indent-page
+          *ngSwitchCase="93"
+          [pageTitle]="'Raise Indent'"
+          [screen]="'raise'"
+          (openMyIndents)="show('94')"
+        ></app-indent-page>
+        <app-indent-page
+          *ngSwitchCase="94"
+          [pageTitle]="'My Indents'"
+          [screen]="'my'"
+        ></app-indent-page>
+        <app-indent-page
+          *ngSwitchCase="95"
+          [pageTitle]="'Approve Indent'"
+          [screen]="'approve'"
+        ></app-indent-page>
+        <app-indent-page
+          *ngSwitchCase="96"
+          [pageTitle]="'Indent Register'"
+          [screen]="'register'"
+        ></app-indent-page>
         <app-service-point-village-mapping
           *ngSwitchCase="11"
         ></app-service-point-village-mapping>
@@ -386,6 +462,7 @@
         <app-add-questionnaire *ngSwitchCase="64"></app-add-questionnaire>
         <app-map-snommed-ctcode *ngSwitchCase="65"></app-map-snommed-ctcode>
         <app-email-configuration *ngSwitchCase="53"></app-email-configuration>
+        <app-asset-list *ngSwitchCase="52"></app-asset-list>
 
       </div>
     </div>
