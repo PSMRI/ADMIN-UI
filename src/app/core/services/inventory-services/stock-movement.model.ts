@@ -704,3 +704,17 @@ export interface StockAdjustment {
   ledgerID: number | null;
   reversed: boolean;
 }
+
+/** STOP-690: in-app alert of the user's store. */
+export interface InventoryAlert {
+  alertID: number;
+  alertType: 'TRANSFER_NOT_RECEIVED' | 'DISCREPANCY_OPEN' | string;
+  referenceID: number;
+  referenceNo: string | null;
+  message: string;
+  dueSince: string | null;
+  createdDate: string;
+  read: boolean;
+  currentStatus: string | null;
+  resolved: boolean;
+}
