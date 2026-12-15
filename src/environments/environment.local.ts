@@ -24,9 +24,12 @@
 // `ng build --env=prod` then `environment.prod.ts` will be used instead.
 // The list of which env maps to which file can be found in `.angular-cli.json`.
 
-const ADMIN_API = 'http://localhost:8082';
-const COMMON_API = 'http://localhost:8083';
-const FHIR_API = 'http://localhost:8093';
+// const ADMIN_API = 'http://localhost:8082';
+// const COMMON_API = 'http://localhost:8083';
+// const FHIR_API = 'http://localhost:8093';
+const ADMIN_API = 'https://amritdemo.piramalswasthya.org/admin-api';
+const COMMON_API = 'https://amritdemo.piramalswasthya.org/common-api';
+const FHIR_API = 'https://amritdemo.piramalswasthya.org/fhir-api';
 const adminBaseUrl = `${ADMIN_API}/`;
 const superadminBaseURL = `${ADMIN_API}/`;
 const commonBaseURL = `${COMMON_API}/`;
@@ -160,6 +163,7 @@ export const environment = {
   saveUrl: `${adminBaseUrl}m/role/configWrap`,
 
   getStatesUrl: `${adminBaseUrl}m/role/stateNew`,
+  getAdminLocationOptionsUrl: `${adminBaseUrl}m/role/locationOptions`,
   getServiceLinesUrl: `${adminBaseUrl}m/role/serviceNew`,
   get_State_new_Url: `${adminBaseUrl}m/role/stateNew`,
   get_Service_new_Url: `${adminBaseUrl}m/role/serviceNew`,

@@ -19,10 +19,23 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatChipsModule } from '@angular/material/chips';
 import { CoreModule } from 'src/app/core/core.module';
 import { ConfigurationsModule } from './configurations/configurations.module';
+import { StockMovementComponent } from './stock-movement/stock-movement.component';
+import { StockRegisterComponent } from './stock-movement/stock-register/stock-register.component';
+import { InventoryReportsComponent } from './stock-movement/inventory-reports/inventory-reports.component';
+import { InventoryAuditLogComponent } from './stock-movement/inventory-audit-log/inventory-audit-log.component';
+import { StockAdjustmentComponent } from './stock-movement/stock-adjustment/stock-adjustment.component';
+import { AssetEntryComponent } from './stock-movement/asset-entry/asset-entry.component';
+import { StockMovementService } from 'src/app/core/services/inventory-services/stock-movement.service';
 
 @NgModule({
   declarations: [
     ProviderAdminComponent,
+    StockMovementComponent,
+    StockRegisterComponent,
+    InventoryReportsComponent,
+    InventoryAuditLogComponent,
+    StockAdjustmentComponent,
+    AssetEntryComponent,
     // AddQuestionnaireComponent,
     // EditQuestionnaireComponent,
     // SnomedCodeSearchComponent,
@@ -47,6 +60,7 @@ import { ConfigurationsModule } from './configurations/configurations.module';
     MatChipsModule,
     CoreModule,
   ],
+  providers: [StockMovementService],
   exports: [ProviderAdminComponent],
 })
 export class ProviderAdminModule {}

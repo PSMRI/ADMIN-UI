@@ -1,0 +1,1065 @@
+<div class="container-fluid stock-register">
+  <div class="page-header">
+    <div>
+      <h4>
+        <strong>{{ screen.title }}</strong>
+      </h4>
+      <p class="hint-text" *ngIf="context?.storeName">
+        {{ context?.storeName }} · {{ level }} level
+      </p>
+    </div>
+  </div>
+
+  <section class="stock-panel">
+    <h5 class="panel-title">Serviceline and State</h5>
+    <div class="row">
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Serviceline</mat-label>
+          <mat-select
+            required
+            name="serviceline"
+            [ngModel]="serviceline"
+            (ngModelChange)="selectServiceline($event)"
+          >
+            <mat-option *ngFor="let item of serviceLines" [value]="item">
+              {{ item.serviceName }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>State</mat-label>
+          <mat-select
+            required
+            name="state"
+            [disabled]="!serviceline"
+            [ngModel]="providerServiceMapID"
+            (ngModelChange)="selectState($event)"
+          >
+            <mat-option
+              *ngFor="let item of states"
+              [value]="item.providerServiceMapID"
+            >
+              {{ item.stateName }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div
+        class="col-xs-12 col-sm-6 col-md-4 col-lg-3"
+        *ngIf="storeOptions.length"
+      >
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Store</mat-label>
+          <mat-select
+            required
+            name="store"
+            [ngModel]="usrMappingID"
+            (ngModelChange)="selectStore($event)"
+          >
+            <mat-option *ngFor="let item of storeOptions" [value]="item.value">
+              {{ item.label }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
+    <p class="hint-text spaced" *ngIf="!providerServiceMapID">
+      Select a serviceline and state to load the store.
+    </p>
+  </section>
+
+  <section class="stock-panel" *ngIf="contextLoading">
+    <p class="empty-state">Loading your Inventory store…</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="blockedMessage">
+    <p class="empty-state" role="status">{{ blockedMessage }}</p>
+  </section>
+
+  <ng-container *ngIf="context?.storeID" [ngSwitch]="screen.id">
+    <!-- ==================== Transfer Register (TR3, TR4, TR5) ==================== -->
+    <ng-container *ngSwitchCase="'transfer-register'">
+      <section class="stock-panel">
+        <div class="panel-header">
+          <h5 class="panel-title">
+            Transfers
+            <span class="count" *ngIf="!listLoading">({{ totalCount }})</span>
+          </h5>
+          <mat-button-toggle-group
+            *ngIf="canSend && canReceive"
+            name="direction"
+            aria-label="Transfers sent or received"
+            [value]="direction"
+            (change)="setDirection($event.value)"
+          >
+            <mat-button-toggle value="Sent">Sent by my store</mat-button-toggle>
+            <mat-button-toggle value="Incoming"
+              >Received by my store</mat-button-toggle
+            >
+          </mat-button-toggle-group>
+          <span class="status-badge" *ngIf="!(canSend && canReceive)">
+            {{
+              direction === "Sent" ? "Sent by my store" : "Received by my store"
+            }}
+          </span>
+        </div>
+
+        <div class="row filter-row">
+          <div class="col-xs-12 col-sm-6 col-md-3">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>Status</mat-label>
+              <mat-select name="status" [(ngModel)]="status">
+                <mat-option value="">All</mat-option>
+                <mat-option
+                  *ngFor="let option of transferStatuses"
+                  [value]="option"
+                  >{{ option }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>From Date</mat-label>
+              <input
+                matInput
+                name="fromDate"
+                [matDatepicker]="fromPicker"
+                [max]="toDate || today"
+                [(ngModel)]="fromDate"
+                (keydown)="preventTyping($event)"
+              />
+              <mat-datepicker-toggle
+                matSuffix
+                [for]="fromPicker"
+              ></mat-datepicker-toggle>
+              <mat-datepicker #fromPicker></mat-datepicker>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>To Date</mat-label>
+              <input
+                matInput
+                name="toDate"
+                [matDatepicker]="toPicker"
+                [min]="fromDate"
+                [max]="today"
+                [(ngModel)]="toDate"
+                (keydown)="preventTyping($event)"
+              />
+              <mat-datepicker-toggle
+                matSuffix
+                [for]="toPicker"
+              ></mat-datepicker-toggle>
+              <mat-datepicker #toPicker></mat-datepicker>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3 filter-actions">
+            <button
+              type="button"
+              mat-raised-button
+              color="primary"
+              class="mat_blue"
+              (click)="applyFilter()"
+            >
+              <mat-icon>search</mat-icon> Search
+            </button>
+            <button type="button" mat-stroked-button (click)="clearFilter()">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <p
+          class="warning-text overdue-note"
+          *ngIf="overdueOnPage"
+          role="status"
+        >
+          <mat-icon>schedule</mat-icon>
+          {{ overdueOnPage }} transfer(s) on this page are not received after
+          {{ overdueDays }} days.
+        </p>
+
+        <p class="empty-state" *ngIf="listLoading">Loading transfers…</p>
+        <p class="empty-state" *ngIf="!listLoading && !transfers.length">
+          No transfers for these filters.
+        </p>
+
+        <div class="table-responsive" *ngIf="!listLoading && transfers.length">
+          <table class="table table-striped table-hover register-table">
+            <thead>
+              <tr>
+                <th>Transfer No.</th>
+                <th>Date</th>
+                <th>{{ direction === "Sent" ? "To Store" : "From Store" }}</th>
+                <th>Item Class</th>
+                <th class="text-end">Items</th>
+                <th class="text-end">Quantity</th>
+                <th>Against</th>
+                <th>Status</th>
+                <th class="text-end">Ageing</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                *ngFor="let transfer of transfers; trackBy: trackTransfer"
+                [class.selected-row]="
+                  selected?.transferID === transfer.transferID
+                "
+              >
+                <td>
+                  <strong>{{ transfer.transferNo }}</strong>
+                  <div class="sub-text">Ref: {{ transfer.referenceNo }}</div>
+                </td>
+                <td>{{ formatApiDate(transfer.transferDate) }}</td>
+                <td>{{ otherStore(transfer) }}</td>
+                <td>{{ transfer.itemClass }}</td>
+                <td class="text-end">{{ transfer.itemCount }}</td>
+                <td class="text-end">
+                  {{ formatQuantity(transfer.totalQuantity) }}
+                </td>
+                <td>{{ transfer.indentID ? "Indent" : "Push" }}</td>
+                <td>
+                  <span
+                    class="status-badge"
+                    [ngClass]="statusClass(transfer.status)"
+                    >{{ transfer.status }}</span
+                  >
+                </td>
+                <td class="text-end">
+                  <span
+                    *ngIf="
+                      transfer.ageingDays !== null &&
+                      transfer.ageingDays !== undefined
+                    "
+                    [class.overdue]="isOverdue(transfer)"
+                    >{{ transfer.ageingDays }} d</span
+                  >
+                </td>
+                <td class="text-end">
+                  <button
+                    type="button"
+                    mat-stroked-button
+                    (click)="openTransfer(transfer)"
+                  >
+                    View
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <mat-paginator
+          *ngIf="totalCount > pageSizes[0]"
+          [length]="totalCount"
+          [pageIndex]="pageNo - 1"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="pageSizes"
+          (page)="changePage($event)"
+          aria-label="Transfer pages"
+        ></mat-paginator>
+      </section>
+
+      <section class="stock-panel" *ngIf="selected">
+        <div class="panel-header">
+          <h5 class="panel-title">Transfer {{ selected.transferNo }}</h5>
+          <button
+            type="button"
+            mat-icon-button
+            matTooltip="Close"
+            aria-label="Close transfer details"
+            (click)="closeTransfer()"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <p class="empty-state" *ngIf="!receipt">Loading transfer details…</p>
+
+        <ng-container *ngIf="receipt">
+          <div class="register-receipt">
+            <h5 class="panel-title">Transfer Receipt</h5>
+            <dl class="info-strip">
+              <div>
+                <dt>Transfer No.</dt>
+                <dd>{{ receipt.transferNo }}</dd>
+              </div>
+              <div>
+                <dt>Reference Number</dt>
+                <dd>{{ receipt.referenceNo }}</dd>
+              </div>
+              <div>
+                <dt>Transfer Date</dt>
+                <dd>{{ formatApiDate(receipt.transferDate) }}</dd>
+              </div>
+              <div>
+                <dt>From Store</dt>
+                <dd>{{ receipt.fromStore.storeName }}</dd>
+              </div>
+              <div>
+                <dt>To Store</dt>
+                <dd>
+                  {{ receipt.toStore.storeName }}
+                  <span class="location" *ngIf="storeLocation(receipt.toStore)"
+                    >({{ storeLocation(receipt.toStore) }})</span
+                  >
+                </dd>
+              </div>
+              <div *ngIf="receipt.challanNo">
+                <dt>Vehicle / Challan No.</dt>
+                <dd>{{ receipt.challanNo }}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <span
+                    class="status-badge"
+                    [ngClass]="statusClass(receipt.status)"
+                    >{{ receipt.status }}</span
+                  >
+                </dd>
+              </div>
+            </dl>
+            <div class="table-responsive">
+              <table class="table table-striped table-hover">
+                <thead>
+                  <tr>
+                    <th>S.No.</th>
+                    <th>Item</th>
+                    <th>Batch</th>
+                    <th>Expiry</th>
+                    <th class="text-end">Quantity</th>
+                    <th class="text-end" *ngIf="canViewPrice">Unit Price</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let item of receipt.items; index as i">
+                    <td>{{ i + 1 }}</td>
+                    <td>{{ item.itemName }}</td>
+                    <td>{{ item.batchNo }}</td>
+                    <td>{{ formatApiDate(item.expiryDate) }}</td>
+                    <td class="text-end">
+                      {{ formatQuantity(item.quantity) }}
+                    </td>
+                    <td class="text-end" *ngIf="canViewPrice">
+                      {{ formatAmount(item.unitPrice) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="signatures">
+              <span>Sender signature</span><span>Receiver signature</span>
+            </div>
+          </div>
+
+          <div class="review-actions">
+            <button
+              type="button"
+              mat-raised-button
+              color="primary"
+              class="mat_blue"
+              (click)="printReceipt()"
+            >
+              <mat-icon>print</mat-icon> Reprint Receipt
+            </button>
+          </div>
+
+          <!-- RC6: what the receiving store entered, one block per receipt. -->
+          <div class="sub-section" *ngIf="hasReceipt">
+            <h6 class="sub-title">
+              Receipt at {{ receipt.toStore.storeName }}
+            </h6>
+            <p class="empty-state" *ngIf="receiptsLoading">
+              Loading receipt details…
+            </p>
+            <p class="empty-state" *ngIf="!receiptsLoading && !receipts.length">
+              No receipt details found for this transfer.
+            </p>
+            <div class="receipt-block" *ngFor="let entry of receipts">
+              <dl class="info-strip">
+                <div>
+                  <dt>Receipt No.</dt>
+                  <dd>{{ entry.receiptNo }}</dd>
+                </div>
+                <div>
+                  <dt>Received By</dt>
+                  <dd>{{ entry.receivedBy || "–" }}</dd>
+                </div>
+                <div>
+                  <dt>Receipt Date</dt>
+                  <dd>{{ formatApiDate(entry.receiptDate) }}</dd>
+                </div>
+                <div>
+                  <dt>Entry Method</dt>
+                  <dd>{{ entry.entryMethod || "–" }}</dd>
+                </div>
+                <div *ngIf="entry.documentID">
+                  <dt>Receipt Document</dt>
+                  <dd>
+                    <button
+                      type="button"
+                      mat-stroked-button
+                      color="primary"
+                      (click)="downloadReceiptDocument(entry)"
+                    >
+                      <mat-icon>description</mat-icon> Download
+                    </button>
+                  </dd>
+                </div>
+              </dl>
+              <div class="table-responsive">
+                <table class="table table-striped register-table">
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Batch</th>
+                      <th class="text-end">Transferred</th>
+                      <th class="text-end">Received</th>
+                      <th class="text-end">Damaged</th>
+                      <th class="text-end">Short</th>
+                      <th>Reason / Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let item of entry.items">
+                      <td>{{ item.itemName }}</td>
+                      <td>{{ item.batchNo }}</td>
+                      <td class="text-end">
+                        {{ formatQuantity(item.transferredQty) }}
+                      </td>
+                      <td class="text-end">
+                        {{ formatQuantity(item.actualQty) }}
+                      </td>
+                      <td class="text-end">
+                        <span [class.overdue]="item.damagedQty > 0">{{
+                          formatQuantity(item.damagedQty)
+                        }}</span>
+                      </td>
+                      <td class="text-end">
+                        <span [class.overdue]="item.shortQty > 0">{{
+                          formatQuantity(item.shortQty)
+                        }}</span>
+                      </td>
+                      <td>{{ receiptRemarks(item) || "–" }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="sub-section" *ngIf="canCancel">
+            <h6 class="sub-title">Cancel Transfer</h6>
+            <p class="hint-text">
+              Allowed only while the transfer is In Transit and nothing is
+              received. The stock goes back to your store.
+            </p>
+            <div class="row">
+              <div class="col-xs-12 col-md-8">
+                <mat-form-field [style.width]="'100%'">
+                  <mat-label>Reason for cancelling</mat-label>
+                  <textarea
+                    matInput
+                    required
+                    name="cancelReason"
+                    maxlength="500"
+                    [(ngModel)]="cancelReason"
+                  ></textarea>
+                </mat-form-field>
+              </div>
+              <div class="col-xs-12 col-md-4 filter-actions">
+                <button
+                  type="button"
+                  mat-raised-button
+                  color="warn"
+                  [disabled]="cancelling || !cancelReason.trim()"
+                  (click)="cancelTransfer()"
+                >
+                  <mat-icon>block</mat-icon> Cancel Transfer
+                </button>
+              </div>
+            </div>
+          </div>
+        </ng-container>
+      </section>
+    </ng-container>
+
+    <!-- ==================== Stock Availability ==================== -->
+    <ng-container *ngSwitchCase="'stock-availability'">
+      <div class="summary-tiles">
+        <div class="tile">
+          <span class="tile-label">Items in stock ({{ itemClass }})</span>
+          <span class="tile-value">{{
+            stockLoading ? "…" : stockRows.length
+          }}</span>
+        </div>
+        <div class="tile">
+          <span class="tile-label">Total quantity</span>
+          <span class="tile-value">{{
+            stockLoading ? "…" : formatQuantity(totalQuantity)
+          }}</span>
+        </div>
+        <div class="tile" [class.tile-warning]="nearExpiryBatchCount > 0">
+          <span class="tile-label">Near-expiry batches</span>
+          <span class="tile-value">{{
+            stockLoading ? "…" : nearExpiryBatchCount
+          }}</span>
+        </div>
+        <div class="tile" *ngIf="canViewPrice">
+          <span class="tile-label">Stock value</span>
+          <span class="tile-value">{{
+            stockLoading ? "…" : formatAmount(stockValue)
+          }}</span>
+        </div>
+        <div class="tile" *ngIf="canReceive">
+          <span class="tile-label">Incoming, in transit</span>
+          <span class="tile-value">{{
+            incomingInTransit === null ? "…" : incomingInTransit
+          }}</span>
+        </div>
+        <div class="tile" *ngIf="canSend">
+          <span class="tile-label">Sent, not yet received</span>
+          <span class="tile-value">{{
+            sentInTransit === null ? "…" : sentInTransit
+          }}</span>
+        </div>
+      </div>
+
+      <section class="stock-panel">
+        <div class="panel-header">
+          <h5 class="panel-title">
+            My store: {{ context?.storeName }}
+            <span class="count" *ngIf="!stockLoading"
+              >({{ visibleStockRows.length }} items)</span
+            >
+          </h5>
+          <mat-button-toggle-group
+            name="itemClass"
+            aria-label="Item class"
+            [value]="itemClass"
+            (change)="setItemClass($event.value)"
+          >
+            <mat-button-toggle
+              *ngFor="let option of itemClasses"
+              [value]="option"
+              >{{ option }}</mat-button-toggle
+            >
+          </mat-button-toggle-group>
+        </div>
+
+        <div class="row filter-row">
+          <div class="col-xs-12 col-sm-6 col-md-4">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>Search item</mat-label>
+              <input
+                matInput
+                name="search"
+                autocomplete="off"
+                [(ngModel)]="search"
+              />
+              <mat-icon matSuffix>search</mat-icon>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-4 filter-actions">
+            <mat-checkbox name="nearExpiryOnly" [(ngModel)]="nearExpiryOnly"
+              >Near expiry only</mat-checkbox
+            >
+          </div>
+          <div class="col-xs-12 col-md-4 filter-actions filter-actions-end">
+            <button type="button" mat-stroked-button (click)="loadStock()">
+              <mat-icon>refresh</mat-icon> Refresh
+            </button>
+          </div>
+        </div>
+
+        <p class="empty-state" *ngIf="stockLoading">Loading stock…</p>
+        <p class="empty-state" *ngIf="!stockLoading && stockLoadFailed">
+          Stock could not be loaded. Try Refresh.
+        </p>
+        <p
+          class="empty-state"
+          *ngIf="!stockLoading && !stockLoadFailed && !visibleStockRows.length"
+        >
+          {{
+            stockRows.length
+              ? "No item matches the filters."
+              : "No " + itemClass.toLowerCase() + " in stock at your store."
+          }}
+        </p>
+
+        <div
+          class="table-responsive"
+          *ngIf="!stockLoading && visibleStockRows.length"
+        >
+          <table class="table table-hover register-table">
+            <thead>
+              <tr>
+                <th></th>
+                <th>Item</th>
+                <th class="text-end">Batches</th>
+                <th class="text-end">Available</th>
+                <th class="text-end">Near Expiry</th>
+                <th>Earliest Expiry</th>
+                <th class="text-end" *ngIf="canViewPrice">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <ng-container
+                *ngFor="let row of visibleStockRows; trackBy: trackRow"
+              >
+                <tr class="clickable" (click)="toggleRow(row)">
+                  <td class="toggle-cell">
+                    <mat-icon>{{
+                      expandedItemID === row.itemID
+                        ? "expand_less"
+                        : "expand_more"
+                    }}</mat-icon>
+                  </td>
+                  <td>{{ row.label }}</td>
+                  <td class="text-end">{{ row.batches.length }}</td>
+                  <td class="text-end">
+                    <strong>{{ formatQuantity(row.availableQty) }}</strong>
+                  </td>
+                  <td class="text-end">
+                    <span
+                      *ngIf="row.nearExpiryQty; else noNearExpiry"
+                      class="status-badge status-pending"
+                      >{{ formatQuantity(row.nearExpiryQty) }}</span
+                    >
+                    <ng-template #noNearExpiry>–</ng-template>
+                  </td>
+                  <td>{{ formatApiDate(row.earliestExpiry) }}</td>
+                  <td class="text-end" *ngIf="canViewPrice">
+                    {{ formatAmount(row.value) }}
+                  </td>
+                </tr>
+                <tr *ngIf="expandedItemID === row.itemID" class="batch-row">
+                  <td></td>
+                  <td [attr.colspan]="canViewPrice ? 6 : 5">
+                    <table class="table table-sm batch-table">
+                      <thead>
+                        <tr>
+                          <th>Batch</th>
+                          <th>Expiry</th>
+                          <th class="text-end">Available</th>
+                          <th class="text-end" *ngIf="canViewPrice">
+                            Unit Cost
+                          </th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr *ngFor="let batch of row.batches">
+                          <td>{{ batch.batchNo }}</td>
+                          <td>{{ formatApiDate(batch.expiryDate) }}</td>
+                          <td class="text-end">
+                            {{ formatQuantity(batch.availableQty) }}
+                          </td>
+                          <td class="text-end" *ngIf="canViewPrice">
+                            {{ formatAmount(batch.unitCost) }}
+                          </td>
+                          <td>
+                            <span
+                              class="status-badge status-pending"
+                              *ngIf="batch.nearExpiry"
+                              >Near expiry</span
+                            >
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </td>
+                </tr>
+              </ng-container>
+            </tbody>
+          </table>
+        </div>
+        <p class="hint-text spaced">
+          Only unexpired batches with stock are counted. Batches are listed in
+          issue order (FEFO, FIFO or LIFO, as set for the item category).
+        </p>
+      </section>
+
+      <section class="stock-panel" *ngIf="hasStoresBelow">
+        <div class="panel-header">
+          <h5 class="panel-title">
+            Stock at {{ storesBelowLabel }}
+            <span class="count" *ngIf="!storeStockLoading"
+              >({{ storeStockTotal }})</span
+            >
+          </h5>
+          <span class="status-badge">{{ itemClass }}</span>
+        </div>
+
+        <div class="row filter-row">
+          <div
+            class="col-xs-12 col-sm-6 col-md-3"
+            *ngIf="storeStockLevels.length"
+          >
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>Store Level</mat-label>
+              <mat-select name="storeStockLevel" [(ngModel)]="storeStockLevel">
+                <mat-option value="">All</mat-option>
+                <mat-option
+                  *ngFor="let option of storeStockLevels"
+                  [value]="option"
+                  >{{
+                    option === "Block/TU" ? "Block / TU" : option
+                  }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>Stock Status</mat-label>
+              <mat-select
+                name="storeStockStatus"
+                [(ngModel)]="storeStockStatus"
+              >
+                <mat-option value="">All</mat-option>
+                <mat-option
+                  *ngFor="let option of storeStockStatuses"
+                  [value]="option"
+                  >{{ storeStockStatusLabel(option) }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3 filter-actions">
+            <button
+              type="button"
+              mat-raised-button
+              color="primary"
+              class="mat_blue"
+              (click)="applyStoreStockFilter()"
+            >
+              <mat-icon>search</mat-icon> Search
+            </button>
+          </div>
+        </div>
+
+        <p class="empty-state" *ngIf="storeStockLoading">
+          Loading store-wise stock…
+        </p>
+        <p class="empty-state" *ngIf="!storeStockLoading && !storeStock.length">
+          No store-wise stock for these filters.
+        </p>
+
+        <div
+          class="table-responsive"
+          *ngIf="!storeStockLoading && storeStock.length"
+        >
+          <table class="table table-striped register-table">
+            <thead>
+              <tr>
+                <th>Store</th>
+                <th>Level</th>
+                <th>Item</th>
+                <th class="text-end">Available</th>
+                <th class="text-end">In Transit</th>
+                <th class="text-end">Near Expiry</th>
+                <th class="text-end">Threshold (Min)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of storeStock; trackBy: trackStoreStock">
+                <td>{{ row.storeName }}</td>
+                <td>
+                  {{ row.level === "Block/TU" ? "Block / TU" : row.level }}
+                </td>
+                <td>{{ row.itemName }}</td>
+                <td class="text-end">
+                  <strong>{{ formatQuantity(row.availableQty) }}</strong>
+                </td>
+                <td class="text-end">{{ formatQuantity(row.inTransitQty) }}</td>
+                <td class="text-end">
+                  <span
+                    *ngIf="row.nearExpiryQty; else noStoreNearExpiry"
+                    class="status-badge status-pending"
+                    >{{ formatQuantity(row.nearExpiryQty) }}</span
+                  >
+                  <ng-template #noStoreNearExpiry>–</ng-template>
+                </td>
+                <td class="text-end">{{ formatQuantity(row.thresholdQty) }}</td>
+                <td>
+                  <span
+                    class="status-badge"
+                    [ngClass]="storeStockStatusClass(row.status)"
+                    >{{ storeStockStatusLabel(row.status) }}</span
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <mat-paginator
+          *ngIf="storeStockTotal > storeStockPageSizes[0]"
+          [length]="storeStockTotal"
+          [pageIndex]="storeStockPageNo - 1"
+          [pageSize]="storeStockPageSize"
+          [pageSizeOptions]="storeStockPageSizes"
+          (page)="changeStoreStockPage($event)"
+          aria-label="Store stock pages"
+        ></mat-paginator>
+        <p class="hint-text spaced">
+          <strong>Out of stock</strong>: nothing available.
+          <strong>Below threshold</strong>: available at or under the Min Qty of
+          Item to Store Mapping. Near expiry uses the item category's alert
+          days.
+        </p>
+      </section>
+    </ng-container>
+
+    <!-- ==================== Consumption Report ==================== -->
+    <ng-container *ngSwitchCase="'consumption-report'">
+      <section class="stock-panel">
+        <div class="panel-header">
+          <h5 class="panel-title">Camp Consumption</h5>
+          <button
+            type="button"
+            mat-raised-button
+            color="primary"
+            class="mat_blue"
+            [disabled]="!consumption?.rows?.length"
+            (click)="printConsumption()"
+          >
+            <mat-icon>print</mat-icon> Print
+          </button>
+        </div>
+
+        <div class="row filter-row">
+          <div class="col-xs-12 col-sm-6 col-md-3">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>From Date</mat-label>
+              <input
+                matInput
+                name="consumptionFrom"
+                [matDatepicker]="consumptionFromPicker"
+                [max]="consumptionTo || today"
+                [(ngModel)]="consumptionFrom"
+                (keydown)="preventTyping($event)"
+              />
+              <mat-datepicker-toggle
+                matSuffix
+                [for]="consumptionFromPicker"
+              ></mat-datepicker-toggle>
+              <mat-datepicker #consumptionFromPicker></mat-datepicker>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>To Date</mat-label>
+              <input
+                matInput
+                name="consumptionTo"
+                [matDatepicker]="consumptionToPicker"
+                [min]="consumptionFrom"
+                [max]="today"
+                [(ngModel)]="consumptionTo"
+                (keydown)="preventTyping($event)"
+              />
+              <mat-datepicker-toggle
+                matSuffix
+                [for]="consumptionToPicker"
+              ></mat-datepicker-toggle>
+              <mat-datepicker #consumptionToPicker></mat-datepicker>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>Item Class</mat-label>
+              <mat-select
+                name="consumptionItemClass"
+                [(ngModel)]="consumptionItemClass"
+              >
+                <mat-option value="">All</mat-option>
+                <mat-option
+                  *ngFor="let option of itemClasses"
+                  [value]="option"
+                  >{{ option }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3" *ngIf="showStateFilter">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>State</mat-label>
+              <mat-select
+                name="consumptionState"
+                [ngModel]="consumptionState"
+                (ngModelChange)="selectConsumptionState($event)"
+              >
+                <mat-option [value]="null">All</mat-option>
+                <mat-option
+                  *ngFor="let option of stateOptions"
+                  [value]="option.value"
+                  >{{ option.label }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3" *ngIf="showDistrictFilter">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>District</mat-label>
+              <mat-select
+                name="consumptionDistrict"
+                [ngModel]="consumptionDistrict"
+                (ngModelChange)="selectConsumptionDistrict($event)"
+              >
+                <mat-option [value]="null">All</mat-option>
+                <mat-option
+                  *ngFor="let option of districtOptions"
+                  [value]="option.value"
+                  >{{ option.label }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3" *ngIf="showBlockFilter">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>Block / TU</mat-label>
+              <mat-select
+                name="consumptionBlock"
+                [(ngModel)]="consumptionBlock"
+              >
+                <mat-option [value]="null">All</mat-option>
+                <mat-option
+                  *ngFor="let option of blockOptions"
+                  [value]="option.value"
+                  >{{ option.label }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div
+            class="col-xs-12 col-sm-6 col-md-3"
+            *ngIf="level === 'Block / TU'"
+          >
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>Camp</mat-label>
+              <mat-select name="consumptionCamp" [(ngModel)]="consumptionCamp">
+                <mat-option [value]="null">All</mat-option>
+                <mat-option
+                  *ngFor="let option of campOptions"
+                  [value]="option.value"
+                  >{{ option.label }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3 filter-actions">
+            <button
+              type="button"
+              mat-raised-button
+              color="primary"
+              class="mat_blue"
+              (click)="applyConsumptionFilter()"
+            >
+              <mat-icon>search</mat-icon> Search
+            </button>
+            <button
+              type="button"
+              mat-stroked-button
+              (click)="clearConsumptionFilter()"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <p class="empty-state" *ngIf="consumptionLoading">
+          Loading consumption…
+        </p>
+        <p
+          class="empty-state"
+          *ngIf="!consumptionLoading && consumption && !consumption.rows.length"
+        >
+          No camp issues for these filters.
+        </p>
+
+        <div
+          class="consumption-print"
+          *ngIf="!consumptionLoading && consumption?.rows?.length"
+        >
+          <div class="summary-tiles">
+            <div class="tile">
+              <span class="tile-label">Issued</span>
+              <span class="tile-value">{{
+                formatQuantity(consumption?.totalIssuedQty)
+              }}</span>
+            </div>
+            <div class="tile">
+              <span class="tile-label">Returned</span>
+              <span class="tile-value">{{
+                formatQuantity(consumption?.totalReturnedQty)
+              }}</span>
+            </div>
+            <div class="tile">
+              <span class="tile-label">Consumed</span>
+              <span class="tile-value">{{
+                formatQuantity(consumption?.totalConsumedQty)
+              }}</span>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-striped register-table">
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th>Place</th>
+                  <th>Store</th>
+                  <th>Camp</th>
+                  <th>Item</th>
+                  <th class="text-end">Issued</th>
+                  <th class="text-end">Returned</th>
+                  <th class="text-end">Consumed</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of consumption?.rows">
+                  <td>{{ formatMonth(row.month) }}</td>
+                  <td>{{ consumptionPlace(row) || "–" }}</td>
+                  <td>{{ row.storeName }}</td>
+                  <td>{{ row.campName }}</td>
+                  <td>{{ row.itemName }}</td>
+                  <td class="text-end">{{ formatQuantity(row.issuedQty) }}</td>
+                  <td class="text-end">
+                    {{ formatQuantity(row.returnedQty) }}
+                  </td>
+                  <td class="text-end">
+                    <strong>{{ formatQuantity(row.consumedQty) }}</strong>
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr class="total-row">
+                  <td colspan="5">Total</td>
+                  <td class="text-end">
+                    {{ formatQuantity(consumption?.totalIssuedQty) }}
+                  </td>
+                  <td class="text-end">
+                    {{ formatQuantity(consumption?.totalReturnedQty) }}
+                  </td>
+                  <td class="text-end">
+                    {{ formatQuantity(consumption?.totalConsumedQty) }}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+        <p class="hint-text spaced">
+          Consumed = issued to the camp − returned by it, by camp issue date.
+        </p>
+      </section>
+    </ng-container>
+  </ng-container>
+</div>
