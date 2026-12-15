@@ -1,0 +1,184 @@
+<div class="container-fluid stock-register">
+  <div class="page-header">
+    <div>
+      <h4><strong>Transfer Discrepancies</strong></h4>
+      <p class="hint-text" *ngIf="context?.storeName">{{ context?.storeName }} · {{ level }} level</p>
+    </div>
+  </div>
+
+  <section class="stock-panel">
+    <h5 class="panel-title">Serviceline and State</h5>
+    <div class="row">
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Serviceline</mat-label>
+          <mat-select required name="serviceline" [ngModel]="serviceline" (ngModelChange)="selectServiceline($event)">
+            <mat-option *ngFor="let item of serviceLines" [value]="item">{{ item.serviceName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>State</mat-label>
+          <mat-select required name="state" [disabled]="!serviceline" [ngModel]="providerServiceMapID" (ngModelChange)="selectState($event)">
+            <mat-option *ngFor="let item of states" [value]="item.providerServiceMapID">{{ item.stateName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3" *ngIf="storeOptions.length">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Store</mat-label>
+          <mat-select required name="store" [ngModel]="usrMappingID" (ngModelChange)="selectStore($event)">
+            <mat-option *ngFor="let item of storeOptions" [value]="item.value">{{ item.label }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
+    <p class="hint-text spaced" *ngIf="!providerServiceMapID">Select a serviceline and state to load the store.</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="contextLoading">
+    <p class="empty-state">Loading your Inventory store…</p>
+  </section>
+
+  <section class="stock-panel" *ngIf="blockedMessage">
+    <p class="empty-state" role="status">{{ blockedMessage }}</p>
+  </section>
+
+  <ng-container *ngIf="ready">
+    <section class="stock-panel">
+      <div class="report-actions">
+        <button mat-raised-button [color]="direction === 'Sent' ? 'primary' : undefined" (click)="setDirection('Sent')">Raised against my transfers</button>
+        <button mat-raised-button [color]="direction === 'Incoming' ? 'primary' : undefined" (click)="setDirection('Incoming')">Raised by my store</button>
+      </div>
+      <div class="row filter-row">
+        <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Status</mat-label>
+            <mat-select name="status" [(ngModel)]="status" (ngModelChange)="load()">
+              <mat-option [value]="null">All</mat-option>
+              <mat-option *ngFor="let s of statuses" [value]="s">{{ s }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      </div>
+      <p class="hint-text" *ngIf="direction === 'Sent'">The receiving store recorded these short / damaged quantities. Close each one within 7 days: Write-off, Re-dispatch or Return.</p>
+      <p class="hint-text" *ngIf="direction === 'Incoming'">Short / damaged quantities your store recorded at receipt, and how the sending store closed them.</p>
+      <p class="hint-text" *ngIf="overdueCount" role="status"><strong>{{ overdueCount }} open for more than 7 days.</strong></p>
+    </section>
+
+    <section class="stock-panel">
+      <h5 class="panel-title">Discrepancies <span class="count" *ngIf="!loading">({{ rows.length }})</span></h5>
+      <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+      <div class="report-table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Raised</th>
+              <th>Transfer</th>
+              <th>Receipt</th>
+              <th>{{ direction === 'Sent' ? 'Receiver' : 'Sender' }}</th>
+              <th>Item</th>
+              <th>Batch</th>
+              <th>Short</th>
+              <th>Damaged</th>
+              <th>Closed</th>
+              <th>Open</th>
+              <th>Reason</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let r of rows">
+              <tr>
+                <td>{{ r.raisedDate | slice: 0 : 10 }}<br /><span class="hint-text" *ngIf="r.overdue">{{ r.ageDays }} days</span></td>
+                <td>{{ r.transferNo }}</td>
+                <td>{{ r.receiptNo }}</td>
+                <td>{{ direction === 'Sent' ? r.receiverStoreName : r.senderStoreName }}</td>
+                <td>{{ r.itemName }}</td>
+                <td>{{ r.batchNo || "-" }}</td>
+                <td>{{ r.shortQty }}</td>
+                <td>{{ r.damagedQty }}</td>
+                <td>{{ r.closedQty }}</td>
+                <td><strong>{{ r.openQty }}</strong></td>
+                <td>{{ r.reason || "-" }}<br /><span class="hint-text">{{ r.remarks }}</span></td>
+                <td>{{ r.status }}<span *ngIf="r.overdue"> · overdue</span></td>
+                <td>
+                  <button mat-button *ngIf="r.closures.length" (click)="toggle(r)">{{ expanded === r.discrepancyID ? "Hide" : "History" }}</button>
+                  <button mat-button color="primary" *ngIf="r.canClose" (click)="startClose(r)" [disabled]="closing?.discrepancyID === r.discrepancyID">Close</button>
+                </td>
+              </tr>
+              <tr *ngIf="expanded === r.discrepancyID">
+                <td colspan="13">
+                  <table class="report-table">
+                    <thead>
+                      <tr><th>Date</th><th>Type</th><th>Qty</th><th>Reason</th><th>Remarks</th><th>Transfer</th><th>By</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let c of r.closures">
+                        <td>{{ c.closureDate }}</td>
+                        <td>{{ typeLabel(c.closureType) }}</td>
+                        <td>{{ c.quantity }}</td>
+                        <td>{{ c.reason }}</td>
+                        <td>{{ c.remarks || "-" }}</td>
+                        <td>{{ c.transferNo ? c.transferNo + " (" + c.transferStatus + ")" : "-" }}</td>
+                        <td>{{ c.closedBy }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+              <tr *ngIf="closing?.discrepancyID === r.discrepancyID">
+                <td colspan="13">
+                  <div class="row filter-row">
+                    <div class="col-xs-12 col-sm-4 col-md-3">
+                      <mat-form-field [style.width]="'100%'">
+                        <mat-label>Closure type *</mat-label>
+                        <mat-select name="closureType" [(ngModel)]="closureType">
+                          <mat-option *ngFor="let t of closureTypes" [value]="t.value" [disabled]="t.value === 'RETURN' && !returnable(r)">{{ t.label }}</mat-option>
+                        </mat-select>
+                      </mat-form-field>
+                    </div>
+                    <div class="col-xs-12 col-sm-4 col-md-2">
+                      <mat-form-field [style.width]="'100%'">
+                        <mat-label>Quantity * (max {{ maxQty(r) }})</mat-label>
+                        <input matInput type="number" min="1" [max]="maxQty(r)" step="1" name="closeQty" [(ngModel)]="closeQty" />
+                      </mat-form-field>
+                    </div>
+                    <div class="col-xs-12 col-sm-4 col-md-2">
+                      <mat-form-field [style.width]="'100%'">
+                        <mat-label>Date *</mat-label>
+                        <input matInput type="date" [max]="today" name="closeDate" [(ngModel)]="closeDate" />
+                      </mat-form-field>
+                    </div>
+                    <div class="col-xs-12 col-sm-6 col-md-5">
+                      <mat-form-field [style.width]="'100%'">
+                        <mat-label>Reason *</mat-label>
+                        <input matInput name="closeReason" maxlength="500" [(ngModel)]="closeReason" />
+                      </mat-form-field>
+                    </div>
+                    <div class="col-xs-12 col-sm-6 col-md-12">
+                      <mat-form-field [style.width]="'100%'">
+                        <mat-label>Remarks</mat-label>
+                        <input matInput name="closeRemarks" maxlength="1000" [(ngModel)]="closeRemarks" />
+                      </mat-form-field>
+                    </div>
+                  </div>
+                  <p class="hint-text">{{ typeHint }}</p>
+                  <div class="report-actions">
+                    <button mat-raised-button color="primary" (click)="saveClose()" [disabled]="saving">Close discrepancy</button>
+                    <button mat-stroked-button (click)="cancelClose()" [disabled]="saving">Cancel</button>
+                  </div>
+                </td>
+              </tr>
+            </ng-container>
+            <tr *ngIf="!loading && !rows.length">
+              <td colspan="13" class="empty-state">No discrepancies</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+</div>
