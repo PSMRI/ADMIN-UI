@@ -72,6 +72,9 @@ import {
   AssetEntry,
   AssetEntryRequest,
   DiscrepancyRow,
+  OpeningBalanceLine,
+  OpeningBalanceRow,
+  InventoryAlert,
 } from './stock-movement.model';
 
 export interface ListFilter {
@@ -440,6 +443,30 @@ export class StockMovementService {
   }
 
   /** S9.4 damage / expiry / loss taken out of the store. */
+  // STOP-681 Opening balance
+  saveOpeningBalance(body: {
+    items: OpeningBalanceLine[];
+    remarks?: string | null;
+  }): Observable<ApiResponse<{ openingNo: string; lines: { openingBalanceID: number }[] }>> {
+    return this.post('openingBalance/save', body);
+  }
+
+  updateOpeningBalance(body: {
+    openingBalanceID: number;
+    quantity: number;
+    expiryDate?: string | null;
+    unitCost?: number | null;
+    reason: string;
+  }): Observable<ApiResponse<{ openingBalanceID: number; stockChange: number }>> {
+    return this.post('openingBalance/update', body);
+  }
+
+  listOpeningBalance(): Observable<
+    ApiResponse<{ rows: OpeningBalanceRow[]; canViewPrice: boolean }>
+  > {
+    return this.post('openingBalance/list', {});
+  }
+
   saveAdjustment(
     body: StockAdjustmentRequest,
   ): Observable<ApiResponse<StockAdjustmentSaved>> {
@@ -530,6 +557,19 @@ export class StockMovementService {
     ApiResponse<{ discrepancyID: number; status: string; openQty: number; transferID: number | null; transferNo: string | null }>
   > {
     return this.post('discrepancy/close', body);
+  }
+
+  // STOP-690 Alerts
+  listAlerts(unreadOnly = false): Observable<ApiResponse<{ storeID: number; unread: number; rows: InventoryAlert[] }>> {
+    return this.post('alert/list', { unreadOnly });
+  }
+
+  countAlerts(): Observable<ApiResponse<{ unread: number }>> {
+    return this.post('alert/count', {});
+  }
+
+  markAlertsRead(body: { alertIDs?: number[]; all?: boolean }): Observable<ApiResponse<{ marked: number; unread: number }>> {
+    return this.post('alert/read', body);
   }
 
   private post<T>(

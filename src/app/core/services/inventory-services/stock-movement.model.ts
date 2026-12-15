@@ -113,6 +113,33 @@ export interface AssetEntryRequest {
   units: AssetUnitRow[];
 }
 
+/** STOP-681: one opening balance line to save. */
+export interface OpeningBalanceLine {
+  itemID: number;
+  batchNo?: string | null;
+  expiryDate?: string | null;
+  quantity: number;
+  unitCost?: number | null;
+}
+
+/** STOP-681: saved opening balance line, as listed (unitCost only for National roles). */
+export interface OpeningBalanceRow {
+  openingBalanceID: number;
+  openingNo: string;
+  date: string;
+  itemID: number;
+  itemName: string;
+  itemClass: string;
+  batchNo: string | null;
+  expiryDate: string | null;
+  quantity: number;
+  unitCost?: number | null;
+  remarks?: string | null;
+  createdBy: string;
+  modifiedBy?: string | null;
+  modifiedDate?: string | null;
+}
+
 export interface Manufacturer {
   manufacturerID: number;
   manufacturerCode: string;
@@ -746,4 +773,18 @@ export interface DiscrepancyRow {
   overdue: boolean;
   canClose: boolean;
   closures: DiscrepancyClosure[];
+}
+
+/** STOP-690: in-app alert of the user's store. */
+export interface InventoryAlert {
+  alertID: number;
+  alertType: 'TRANSFER_NOT_RECEIVED' | 'DISCREPANCY_OPEN' | string;
+  referenceID: number;
+  referenceNo: string | null;
+  message: string;
+  dueSince: string | null;
+  createdDate: string;
+  read: boolean;
+  currentStatus: string | null;
+  resolved: boolean;
 }

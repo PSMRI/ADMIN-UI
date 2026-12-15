@@ -26,6 +26,8 @@ import { InventoryAuditLogComponent } from './stock-movement/inventory-audit-log
 import { StockAdjustmentComponent } from './stock-movement/stock-adjustment/stock-adjustment.component';
 import { AssetEntryComponent } from './stock-movement/asset-entry/asset-entry.component';
 import { StockDiscrepancyComponent } from './stock-movement/stock-discrepancy/stock-discrepancy.component';
+import { OpeningBalanceComponent } from './stock-movement/opening-balance/opening-balance.component';
+import { InventoryAlertsComponent } from './stock-movement/inventory-alerts/inventory-alerts.component';
 import { StockMovementService } from 'src/app/core/services/inventory-services/stock-movement.service';
 
 @NgModule({
@@ -38,6 +40,8 @@ import { StockMovementService } from 'src/app/core/services/inventory-services/s
     StockAdjustmentComponent,
     AssetEntryComponent,
     StockDiscrepancyComponent,
+    OpeningBalanceComponent,
+    InventoryAlertsComponent,
     // AddQuestionnaireComponent,
     // EditQuestionnaireComponent,
     // SnomedCodeSearchComponent,
