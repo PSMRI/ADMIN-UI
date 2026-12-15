@@ -71,6 +71,7 @@ import {
   AssetCategory,
   AssetEntry,
   AssetEntryRequest,
+  DiscrepancyRow,
 } from './stock-movement.model';
 
 export interface ListFilter {
@@ -507,6 +508,28 @@ export class StockMovementService {
       this.assetBaseUrl + 'entry/' + assetEntryId + '/units',
       { params },
     );
+  }
+
+  // STOP-689 Discrepancy closure
+  listDiscrepancies(body: {
+    direction?: 'Sent' | 'Incoming' | null;
+    status?: string | null;
+    transferID?: number | null;
+  }): Observable<ApiResponse<{ storeID: number; rows: DiscrepancyRow[] }>> {
+    return this.post('discrepancy/list', body);
+  }
+
+  closeDiscrepancy(body: {
+    discrepancyID: number;
+    closureType: 'WRITE_OFF' | 'REDISPATCH' | 'RETURN';
+    quantity: number;
+    reason: string;
+    remarks?: string | null;
+    closureDate: string;
+  }): Observable<
+    ApiResponse<{ discrepancyID: number; status: string; openQty: number; transferID: number | null; transferNo: string | null }>
+  > {
+    return this.post('discrepancy/close', body);
   }
 
   private post<T>(

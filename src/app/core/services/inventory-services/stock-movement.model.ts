@@ -704,3 +704,46 @@ export interface StockAdjustment {
   ledgerID: number | null;
   reversed: boolean;
 }
+
+/** STOP-689: one closure of a discrepancy. */
+export interface DiscrepancyClosure {
+  closureType: 'WRITE_OFF' | 'REDISPATCH' | 'RETURN';
+  quantity: number;
+  reason: string;
+  remarks?: string | null;
+  closureDate: string;
+  transferID?: number | null;
+  transferNo?: string | null;
+  transferStatus?: string | null;
+  closedBy: string;
+}
+
+/** STOP-689: short / damaged quantity of a received transfer line. */
+export interface DiscrepancyRow {
+  discrepancyID: number;
+  transferID: number;
+  transferNo: string;
+  transferDate: string;
+  receiptID: number;
+  receiptNo: string;
+  senderStoreID: number;
+  senderStoreName: string;
+  receiverStoreID: number;
+  receiverStoreName: string;
+  itemID: number;
+  itemName: string;
+  batchNo: string | null;
+  shortQty: number;
+  damagedQty: number;
+  closedQty: number;
+  openQty: number;
+  reason: string | null;
+  remarks: string | null;
+  status: 'Open' | 'Partially Closed' | 'Closed' | string;
+  raisedBy: string;
+  raisedDate: string;
+  ageDays: number;
+  overdue: boolean;
+  canClose: boolean;
+  closures: DiscrepancyClosure[];
+}
