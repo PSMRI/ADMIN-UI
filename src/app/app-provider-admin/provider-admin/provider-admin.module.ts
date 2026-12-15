@@ -25,6 +25,7 @@ import { InventoryReportsComponent } from './stock-movement/inventory-reports/in
 import { InventoryAuditLogComponent } from './stock-movement/inventory-audit-log/inventory-audit-log.component';
 import { StockAdjustmentComponent } from './stock-movement/stock-adjustment/stock-adjustment.component';
 import { AssetEntryComponent } from './stock-movement/asset-entry/asset-entry.component';
+import { OpeningBalanceComponent } from './stock-movement/opening-balance/opening-balance.component';
 import { InventoryAlertsComponent } from './stock-movement/inventory-alerts/inventory-alerts.component';
 import { StockMovementService } from 'src/app/core/services/inventory-services/stock-movement.service';
 
@@ -37,6 +38,7 @@ import { StockMovementService } from 'src/app/core/services/inventory-services/s
     InventoryAuditLogComponent,
     StockAdjustmentComponent,
     AssetEntryComponent,
+    OpeningBalanceComponent,
     InventoryAlertsComponent,
     // AddQuestionnaireComponent,
     // EditQuestionnaireComponent,
