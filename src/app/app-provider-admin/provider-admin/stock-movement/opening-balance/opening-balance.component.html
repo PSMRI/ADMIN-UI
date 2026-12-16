@@ -86,6 +86,64 @@
           </tbody>
         </table>
       </div>
+      <h5 class="panel-title" style="margin-top: 16px">Assets already in the store</h5>
+      <p class="hint-text">One serial number per unit. Old assets have no invoice: the supplier is optional and the opening balance number is kept as the reference.</p>
+      <div class="report-table-wrap" *ngIf="assetLines.length">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Type of Asset *</th>
+              <th>Model *</th>
+              <th>Manufacturer *</th>
+              <th>Supplier</th>
+              <th>Qty *</th>
+              <th *ngIf="showCost">Unit Cost</th>
+              <th>Serial No. * / Warranty up to</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let a of assetLines; let i = index; trackBy: trackLine">
+              <td>{{ i + 1 }}</td>
+              <td>
+                <select class="cell-input" [name]="'acat' + i" [(ngModel)]="a.assetCategoryID">
+                  <option [ngValue]="null">Select</option>
+                  <option *ngFor="let c of categories" [ngValue]="c.assetCategoryId">{{ c.assetType }} >> {{ c.assetName }}</option>
+                </select>
+              </td>
+              <td><input class="cell-input" maxlength="255" [name]="'amodel' + i" [(ngModel)]="a.model" /></td>
+              <td>
+                <select class="cell-input" [name]="'aman' + i" [(ngModel)]="a.manufacturerID">
+                  <option [ngValue]="null">Select</option>
+                  <option *ngFor="let m of manufacturers" [ngValue]="m.manufacturerID">{{ m.manufacturerName }}</option>
+                </select>
+              </td>
+              <td>
+                <select class="cell-input" [name]="'asup' + i" [(ngModel)]="a.supplierID">
+                  <option [ngValue]="null">Not known</option>
+                  <option *ngFor="let sp of suppliers" [ngValue]="sp.supplierID">{{ sp.supplierName }}</option>
+                </select>
+              </td>
+              <td>
+                <input class="cell-input" type="number" min="1" step="1" [name]="'aqty' + i" [ngModel]="a.quantity"
+                  (ngModelChange)="setAssetQuantity(a, $event)" />
+              </td>
+              <td *ngIf="showCost"><input class="cell-input" type="number" min="0" step="0.01" [name]="'acost' + i" [(ngModel)]="a.unitCost" /></td>
+              <td>
+                <div *ngFor="let u of a.units; let j = index" style="display: flex; gap: 4px; margin-bottom: 2px">
+                  <input class="cell-input" maxlength="100" placeholder="Serial No." [name]="'aser' + i + '_' + j" [(ngModel)]="u.serialNumber" />
+                  <input class="cell-input" type="date" [name]="'awar' + i + '_' + j" [(ngModel)]="u.warrantyUpTo" />
+                </div>
+              </td>
+              <td><button mat-button color="warn" (click)="removeAssetLine(i)">Remove</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="report-actions">
+        <button mat-stroked-button (click)="addAssetLine()" [disabled]="saving">Add asset line</button>
+      </div>
       <div class="row filter-row">
         <div class="col-xs-12 col-sm-8 col-md-6">
           <mat-form-field [style.width]="'100%'">
@@ -170,6 +228,80 @@
             </ng-container>
             <tr *ngIf="!listLoading && !rows.length">
               <td [attr.colspan]="showCost ? 10 : 9" class="empty-state">No opening balance entered for this store yet</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="stock-panel">
+      <h5 class="panel-title">Assets in the opening balance <span class="count" *ngIf="!listLoading">({{ assetRows.length }})</span></h5>
+      <div class="report-table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Type of Asset</th>
+              <th>Model</th>
+              <th>Serial No.</th>
+              <th>Warranty up to</th>
+              <th *ngIf="showCost">Unit Cost</th>
+              <th>Status</th>
+              <th>Entered by</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let r of assetRows">
+              <tr>
+                <td>{{ r.openingNo }}</td>
+                <td>{{ r.assetType }} >> {{ r.assetName }}</td>
+                <td>{{ r.model }}</td>
+                <td>{{ r.serialNumber }}</td>
+                <td>{{ r.warrantyUpTo || "-" }}</td>
+                <td *ngIf="showCost">{{ r.unitCost }}</td>
+                <td>{{ r.status }}</td>
+                <td>{{ r.createdBy }}</td>
+                <td>
+                  <ng-container *ngIf="r.status === 'Active'">
+                    <button mat-button (click)="startAssetEdit(r, false)">Correct</button>
+                    <button mat-button color="warn" (click)="startAssetEdit(r, true)">Remove</button>
+                  </ng-container>
+                </td>
+              </tr>
+              <tr *ngIf="editingAsset?.assetID === r.assetID">
+                <td [attr.colspan]="showCost ? 9 : 8">
+                  <div class="row filter-row">
+                    <ng-container *ngIf="!assetRemove">
+                      <div class="col-xs-12 col-sm-4 col-md-3">
+                        <mat-form-field [style.width]="'100%'">
+                          <mat-label>Serial No.</mat-label>
+                          <input matInput name="assetSerial" maxlength="100" [(ngModel)]="assetSerial" />
+                        </mat-form-field>
+                      </div>
+                      <div class="col-xs-12 col-sm-4 col-md-2">
+                        <mat-form-field [style.width]="'100%'">
+                          <mat-label>Warranty up to</mat-label>
+                          <input matInput type="date" name="assetWarranty" [(ngModel)]="assetWarranty" />
+                        </mat-form-field>
+                      </div>
+                    </ng-container>
+                    <div class="col-xs-12 col-sm-6 col-md-4">
+                      <mat-form-field [style.width]="'100%'">
+                        <mat-label>{{ assetRemove ? "Reason for removing *" : "Reason for correction *" }}</mat-label>
+                        <input matInput name="assetReason" maxlength="500" [(ngModel)]="assetReason" />
+                      </mat-form-field>
+                    </div>
+                  </div>
+                  <div class="report-actions">
+                    <button mat-raised-button [color]="assetRemove ? 'warn' : 'primary'" (click)="saveAssetEdit()">{{ assetRemove ? "Remove asset" : "Save correction" }}</button>
+                    <button mat-stroked-button (click)="cancelAssetEdit()">Cancel</button>
+                  </div>
+                </td>
+              </tr>
+            </ng-container>
+            <tr *ngIf="!listLoading && !assetRows.length">
+              <td [attr.colspan]="showCost ? 9 : 8" class="empty-state">No assets entered as opening balance yet</td>
             </tr>
           </tbody>
         </table>

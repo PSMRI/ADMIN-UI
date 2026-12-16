@@ -63,6 +63,7 @@ interface ReportDef {
 /** E10 (STOP-698 .. STOP-706): one screen for the inventory reports. */
 export const INVENTORY_REPORTS: ReportDef[] = [
   { id: 'openingClosing', title: 'Monthly Opening & Closing Balance', group: 'Stock', hint: 'Opening is the closing of the month before.', filters: ['month', 'level', 'place', 'itemClass'] },
+  { id: 'dailyOpeningClosing', title: 'Daily Opening & Closing Balance', group: 'Stock', hint: 'Per day: opening (closing of the day before), opening balance entered, stock in, stock out and closing. Up to 31 days.', filters: ['dates', 'level', 'place', 'itemClass'] },
   { id: 'consumption', title: 'Consumption Report', group: 'Stock', hint: 'Items issued to camps, net of returns, with usage per person screened.', filters: ['dates', 'place', 'itemClass'] },
   { id: 'forecast', title: 'Forecasting Report', group: 'Stock', hint: 'Suggested qty = average monthly consumption x months ahead + Min - current stock - in transit.', filters: ['level', 'place', 'itemClass', 'monthsAhead'] },
   { id: 'threshold', title: 'Threshold Report', group: 'Stock', hint: 'Items at or below their Min level (Item to Store Mapping), or out of stock.', filters: ['level', 'place', 'itemClass'] },
@@ -160,7 +161,7 @@ export class InventoryReportsComponent extends InventoryContextBase implements O
       monthsAhead: 3,
       days: this.reportId === 'warrantyExpiry' ? 30 : null,
     };
-    if (this.reportId === 'stockLedger' || this.reportId === 'bulkUploadLog') {
+    if (this.reportId === 'stockLedger' || this.reportId === 'bulkUploadLog' || this.reportId === 'dailyOpeningClosing') {
       this.f['fromDate'] = this.day(new Date(now.getFullYear(), now.getMonth(), 1));
     }
   }
@@ -280,6 +281,13 @@ export class InventoryReportsComponent extends InventoryContextBase implements O
     if (this.has('dates') && this.f['fromDate'] && this.f['toDate'] && this.f['fromDate'] > this.f['toDate']) {
       this.alertService.alert('From Date cannot be after To Date.', 'error');
       return false;
+    }
+    if (this.reportId === 'dailyOpeningClosing' && this.f['fromDate'] && this.f['toDate']) {
+      const days = (new Date(this.f['toDate']).getTime() - new Date(this.f['fromDate']).getTime()) / 86400000;
+      if (days >= 31) {
+        this.alertService.alert('The daily report covers at most 31 days.', 'error');
+        return false;
+      }
     }
     return true;
   }
