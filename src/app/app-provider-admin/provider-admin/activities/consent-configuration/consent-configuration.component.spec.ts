@@ -35,6 +35,8 @@ import {
 import { ProjectMasterService } from '../services/project-master-service.service';
 import { ConsentMessageComponent } from '../consent-message/consent-message.component';
 import { LegacyConsentUploadComponent } from '../legacy-consent-upload/legacy-consent-upload.component';
+import { ConsentPurposesComponent } from '../consent-purposes/consent-purposes.component';
+import { ConsentPurposeService } from '../services/consent-purpose.service';
 import { ConsentConfigurationComponent } from './consent-configuration.component';
 
 function masters(): ConsentConfigMasters {
@@ -133,6 +135,7 @@ describe('ConsentConfigurationComponent', () => {
   let projectService: jasmine.SpyObj<ProjectMasterService>;
   let dialogs: jasmine.SpyObj<ConfirmationDialogsService>;
   let session: jasmine.SpyObj<SessionStorageService>;
+  let purposeService: jasmine.SpyObj<ConsentPurposeService>;
 
   function el(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -172,6 +175,12 @@ describe('ConsentConfigurationComponent', () => {
       'alert',
       'confirm',
     ]);
+    purposeService = jasmine.createSpyObj('ConsentPurposeService', [
+      'getPurposes',
+    ]);
+    purposeService.getPurposes.and.returnValue(
+      of({ statusCode: 200, data: [] }),
+    );
     session = jasmine.createSpyObj('SessionStorageService', ['getItem']);
     session.getItem.and.callFake((key: string) =>
       key === 'service_providerID' ? '1' : key === 'uname' ? 'padmin1' : null,
@@ -197,6 +206,7 @@ describe('ConsentConfigurationComponent', () => {
         ConsentConfigurationComponent,
         ConsentMessageComponent,
         LegacyConsentUploadComponent,
+        ConsentPurposesComponent,
       ],
       imports: [MaterialModule, FormsModule, NoopAnimationsModule],
       providers: [
@@ -204,6 +214,7 @@ describe('ConsentConfigurationComponent', () => {
         { provide: ProjectMasterService, useValue: projectService },
         { provide: ConfirmationDialogsService, useValue: dialogs },
         { provide: SessionStorageService, useValue: session },
+        { provide: ConsentPurposeService, useValue: purposeService },
       ],
     });
   });
@@ -395,6 +406,18 @@ describe('ConsentConfigurationComponent', () => {
       expect(dialogs.confirm).toHaveBeenCalled();
       expect(component.showTable).toBeFalse();
     });
+
+    it('asks before going back with unsaved consent purposes (feature 012)', () => {
+      configService.fetchConfig.and.returnValue(
+        of({ statusCode: 200, data: configured() }),
+      );
+      component.editMapping(configured());
+      component.purposes = { dirty: true } as ConsentPurposesComponent;
+      dialogs.confirm.and.returnValue(of(false));
+      component.back();
+      expect(dialogs.confirm).toHaveBeenCalled();
+      expect(component.showTable).toBeFalse();
+    });
   });
 
   describe('project picker', () => {
@@ -461,6 +484,19 @@ describe('ConsentConfigurationComponent', () => {
       open(configured());
     });
 
+    it('offers the consent purposes of the project as a third tab (feature 012)', () => {
+      const labels = Array.from(
+        el().querySelectorAll('.mdc-tab__text-label, .mat-tab-label-content'),
+      ).map((l) => (l.textContent || '').trim());
+      expect(labels).toEqual([
+        'Consent modes',
+        'Consent message',
+        'Consent purposes',
+      ]);
+      expect(component.purposes?.userName).toBe('padmin1');
+      expect(component.purposes?.dirty).toBeFalse();
+    });
+
     it('shows the version line and the modes in master order', () => {
       expect(el().textContent).toContain('Version 4');
       expect(el().textContent).toContain('padmin1');
@@ -481,12 +517,7 @@ describe('ConsentConfigurationComponent', () => {
         witnessRelationshipRequired: false,
       });
       expect(component.effectiveDefault).toBe('OTP');
-      expect(el().querySelectorAll('.consent-config-preview li').length).toBe(
-        2,
-      );
-      expect(
-        el().querySelector('.consent-config-preview')?.textContent,
-      ).toContain('(default)');
+      expect(el().querySelector('.consent-config-preview')).toBeNull();
     });
 
     it('blocks saving with no mode ticked', () => {
