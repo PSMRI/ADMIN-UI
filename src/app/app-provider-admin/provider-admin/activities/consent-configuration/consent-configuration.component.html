@@ -186,16 +186,18 @@
 
     <!-- preserveContent: switching tabs must not lose an unsaved consent message. -->
     <mat-tab-group [preserveContent]="true">
-      <mat-tab label="Registration">
+      <mat-tab label="Consent modes">
         <div class="consent-config-tab">
           <div class="consent-config-toggles">
             <mat-slide-toggle
+              color="primary"
               name="consent-enabled"
               [(ngModel)]="enabled"
               (change)="markDirty()"
               >Consent on</mat-slide-toggle
             >
             <mat-slide-toggle
+              color="primary"
               name="consent-mandatory"
               [(ngModel)]="mandatory"
               [disabled]="!enabled"
@@ -224,6 +226,7 @@
                 <tr *ngFor="let row of rows">
                   <td>
                     <mat-checkbox
+                      color="primary"
                       [checked]="row.ticked"
                       [attr.aria-label]="'Allow ' + row.name"
                       (change)="toggleMode(row, $event.checked)"
@@ -232,6 +235,7 @@
                   <td>{{ row.name }}</td>
                   <td>
                     <mat-radio-button
+                      color="primary"
                       name="consent-default-mode"
                       [checked]="effectiveDefault === row.mode"
                       [disabled]="!row.ticked"
@@ -266,17 +270,13 @@
           [userName]="userName"
         ></app-consent-message>
       </mat-tab>
+      <mat-tab label="Consent purposes">
+        <app-consent-purposes
+          [userName]="userName"
+          [projectId]="loaded.projectId"
+        ></app-consent-purposes>
+      </mat-tab>
     </mat-tab-group>
-
-    <div class="consent-config-preview" *ngIf="enabled">
-      <h5>Preview for field staff</h5>
-      <ul>
-        <li *ngFor="let row of tickedRows">
-          {{ row.name }}
-          <strong *ngIf="effectiveDefault === row.mode">(default)</strong>
-        </li>
-      </ul>
-    </div>
 
     <div class="consent-config-actions">
       <button
