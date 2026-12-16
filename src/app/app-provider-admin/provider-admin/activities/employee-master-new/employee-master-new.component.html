@@ -664,6 +664,12 @@
                     [(ngModel)]="specialisation"
                     name="specialisation"
                   >
+                    <mat-option [value]="null">None</mat-option>
+                    <mat-option
+                      *ngIf="legacySpecialisation"
+                      [value]="legacySpecialisation"
+                      >{{ legacySpecialisation }}</mat-option
+                    >
                     <mat-option
                       *ngFor="let item of specialisations"
                       [value]="item.label"

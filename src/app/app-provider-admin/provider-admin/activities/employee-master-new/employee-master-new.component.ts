@@ -151,6 +151,8 @@ export class EmployeeMasterNewComponent implements OnInit {
   registrationNo: any;
   placeOfWork: any;
   specialisation: any;
+  /** A saved value that isn't one of the listed specialisations, kept selectable. */
+  legacySpecialisation: string | null = null;
   manipulateEMpIDAndDOJ = false;
   setDoj: any;
   patchDojOnEdit: any;
@@ -940,6 +942,7 @@ export class EmployeeMasterNewComponent implements OnInit {
     this.registrationNo = null;
     this.placeOfWork = null;
     this.specialisation = null;
+    this.legacySpecialisation = null;
   }
 
   resetAllForms() {
@@ -956,6 +959,30 @@ export class EmployeeMasterNewComponent implements OnInit {
       userType: false,
     });
     this.isDoctor = false;
+  }
+
+  /**
+   * Saved values may be a code (CHEST_PHYSICIAN), a label, or old free text.
+   * Codes and labels map to the listed label; anything else stays selectable.
+   */
+  private setSpecialisation(value: unknown) {
+    this.legacySpecialisation = null;
+    const saved = trimOrNull(value);
+    if (saved === null) {
+      this.specialisation = null;
+      return;
+    }
+    const known = this.specialisations.find(
+      (item) =>
+        item.code.toLowerCase() === saved.toLowerCase() ||
+        item.label.toLowerCase() === saved.toLowerCase(),
+    );
+    if (known) {
+      this.specialisation = known.label;
+    } else {
+      this.legacySpecialisation = saved;
+      this.specialisation = saved;
+    }
   }
 
   /** 'Same as contact number' ticked: copies it; unticked: clears it. */
@@ -1455,7 +1482,7 @@ export class EmployeeMasterNewComponent implements OnInit {
       !!data.whatsAppNo && data.whatsAppNo === data.contactNo;
     this.registrationNo = data.registrationNo;
     this.placeOfWork = data.placeOfWork;
-    this.specialisation = data.specialisation;
+    this.setSpecialisation(data.specialisation);
     if (data.stateID !== null && data.stateID) {
       this.currentState = data.stateID;
       this.getCurrentDistricts(this.currentState);
