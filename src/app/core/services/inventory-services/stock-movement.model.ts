@@ -788,3 +788,30 @@ export interface InventoryAlert {
   currentStatus: string | null;
   resolved: boolean;
 }
+
+/** STOP-681: asset line of an opening balance (one serial number per unit). */
+export interface OpeningBalanceAssetLine {
+  assetCategoryID: number;
+  model: string;
+  manufacturerID: number;
+  supplierID?: number | null;
+  quantity: number;
+  unitCost?: number | null;
+  units: { serialNumber: string; warrantyUpTo?: string | null }[];
+}
+
+/** STOP-681: asset unit entered as opening balance (unitCost only for National roles). */
+export interface OpeningBalanceAssetRow {
+  assetID: number;
+  openingNo: string;
+  date: string;
+  assetType: string;
+  assetName: string;
+  model: string;
+  serialNumber: string;
+  warrantyUpTo: string | null;
+  status: string;
+  unitCost?: number | null;
+  createdBy: string;
+  assetCategoryID: number;
+}

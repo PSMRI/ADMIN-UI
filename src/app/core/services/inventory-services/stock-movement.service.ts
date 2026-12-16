@@ -74,6 +74,8 @@ import {
   DiscrepancyRow,
   OpeningBalanceLine,
   OpeningBalanceRow,
+  OpeningBalanceAssetLine,
+  OpeningBalanceAssetRow,
   InventoryAlert,
 } from './stock-movement.model';
 
@@ -446,8 +448,9 @@ export class StockMovementService {
   // STOP-681 Opening balance
   saveOpeningBalance(body: {
     items: OpeningBalanceLine[];
+    assets?: OpeningBalanceAssetLine[];
     remarks?: string | null;
-  }): Observable<ApiResponse<{ openingNo: string; lines: { openingBalanceID: number }[] }>> {
+  }): Observable<ApiResponse<{ openingNo: string; lines: { openingBalanceID: number }[]; assets?: { assetEntryID: number }[] }>> {
     return this.post('openingBalance/save', body);
   }
 
@@ -462,9 +465,19 @@ export class StockMovementService {
   }
 
   listOpeningBalance(): Observable<
-    ApiResponse<{ rows: OpeningBalanceRow[]; canViewPrice: boolean }>
+    ApiResponse<{ rows: OpeningBalanceRow[]; assets?: OpeningBalanceAssetRow[]; canViewPrice: boolean }>
   > {
     return this.post('openingBalance/list', {});
+  }
+
+  updateOpeningBalanceAsset(body: {
+    assetID: number;
+    serialNumber?: string | null;
+    warrantyUpTo?: string | null;
+    remove?: boolean;
+    reason: string;
+  }): Observable<ApiResponse<{ assetID: number; removed: boolean }>> {
+    return this.post('openingBalance/updateAsset', body);
   }
 
   saveAdjustment(
