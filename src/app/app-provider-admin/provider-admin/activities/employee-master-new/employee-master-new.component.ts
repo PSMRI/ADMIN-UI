@@ -141,13 +141,13 @@ export class EmployeeMasterNewComponent implements OnInit {
   confirmMessage: any;
   panelOpenState = true;
   userType = false;
-  /** External users only: shows the specialist form instead of the employee one. */
-  isClinicalSpecialist = false;
-  readonly specialistTypes = SPECIALIST_TYPES;
+  /** True while the selected designation is Doctor: shows the optional specialist fields. */
+  isDoctor = false;
+  whatsAppSameAsContact = false;
+  readonly specialisations = SPECIALIST_TYPES;
   readonly mciNmcPattern = MCI_NMC_PATTERN;
-  // Clinical specialist fields, shown when the checkbox is ticked.
+  // Optional fields, shown when the designation is Doctor.
   whatsAppNo: any;
-  specialistType: any;
   registrationNo: any;
   placeOfWork: any;
   specialisation: any;
@@ -338,7 +338,8 @@ export class EmployeeMasterNewComponent implements OnInit {
     this.formMode = true;
     this.editMode = false;
     this.userType = false;
-    this.isClinicalSpecialist = false;
+    this.isDoctor = false;
+    this.whatsAppSameAsContact = false;
     this.resetDob();
 
     this.employeeMasterNewService.getCommonRegistrationData().subscribe(
@@ -420,7 +421,7 @@ export class EmployeeMasterNewComponent implements OnInit {
           this.refreshFilteredData(this.searchResult);
           this.showTable();
           this.resetAllFlags();
-          this.isClinicalSpecialist = false;
+          this.isDoctor = false;
         }
       });
   }
@@ -935,7 +936,7 @@ export class EmployeeMasterNewComponent implements OnInit {
    */
   private clearClinicalSpecialistFields() {
     this.whatsAppNo = null;
-    this.specialistType = null;
+    this.whatsAppSameAsContact = false;
     this.registrationNo = null;
     this.placeOfWork = null;
     this.specialisation = null;
@@ -943,7 +944,7 @@ export class EmployeeMasterNewComponent implements OnInit {
 
   resetAllForms() {
     this.userCreationForm.resetForm();
-    // The specialist fields leave the form while unticked, so resetForm
+    // The doctor-only fields leave the form for other designations, so resetForm
     // can miss them; clear them so they don't carry over to the next user.
     this.clearClinicalSpecialistFields();
     this.demographicsDetailsForm.resetForm();
@@ -954,22 +955,22 @@ export class EmployeeMasterNewComponent implements OnInit {
     this.userCreationForm.form.patchValue({
       userType: false,
     });
-    this.isClinicalSpecialist = false;
+    this.isDoctor = false;
   }
 
-  /** Ticking picks External User, as the radio would. */
-  onClinicalSpecialistChange() {
-    if (!this.editMode && this.isClinicalSpecialist && !this.userType) {
-      this.userType = true;
-      this.changeUserType(true);
+  /** 'Same as contact number' ticked: copies it; unticked: clears it. */
+  onWhatsAppSameChange() {
+    this.whatsAppNo = this.whatsAppSameAsContact ? this.contactNo : null;
+  }
+
+  /** Keeps WhatsApp in step with the contact number while 'same as' is ticked. */
+  onContactNoChange() {
+    if (this.whatsAppSameAsContact) {
+      this.whatsAppNo = this.contactNo;
     }
   }
 
   changeUserType(flag: any) {
-    // Clinical specialists are external users only.
-    if (!flag) {
-      this.isClinicalSpecialist = false;
-    }
     this.manipulateEMpIDAndDOJ = flag;
     this.employee_ID = null;
     this.doj = null;
@@ -1039,10 +1040,9 @@ export class EmployeeMasterNewComponent implements OnInit {
       isPresent: this.isPresent,
       isPermanent: this.isPermanent,
       isExternal: userFormValue.userType,
-      isClinicianSpecialist: this.isClinicalSpecialist,
-      ...(this.isClinicalSpecialist && {
-        whatsAppNo: userFormValue.whatsAppNo,
-        specialistType: userFormValue.specialistType,
+      isDoctor: this.isDoctor,
+      ...(this.isDoctor && {
+        whatsAppNo: trimOrNull(userFormValue.whatsAppNo),
         registrationNo: normaliseMciNmc(userFormValue.registrationNo),
         placeOfWork: trimOrNull(userFormValue.placeOfWork),
         specialisation: trimOrNull(userFormValue.specialisation),
@@ -1350,12 +1350,10 @@ export class EmployeeMasterNewComponent implements OnInit {
         cityID: '1',
         serviceProviderID: this.serviceProviderID,
         isExternal: this.objs.data[i].isExternal,
-        isClinicianSpecialist: !!this.objs.data[i].isClinicianSpecialist,
       };
-      if (this.objs.data[i].isClinicianSpecialist) {
+      if (this.objs.data[i].isDoctor) {
         Object.assign(tempObj, {
           whatsAppNo: this.objs.data[i].whatsAppNo,
-          specialistType: this.objs.data[i].specialistType,
           registrationNo: this.objs.data[i].registrationNo,
           placeOfWork: this.objs.data[i].placeOfWork,
           specialisation: this.objs.data[i].specialisation,
@@ -1393,7 +1391,7 @@ export class EmployeeMasterNewComponent implements OnInit {
   }
 
   showEditForm() {
-    this.isClinicalSpecialist = false;
+    this.isDoctor = false;
     this.tableMode = false;
     this.formMode = true;
     this.editMode = true;
@@ -1452,9 +1450,9 @@ export class EmployeeMasterNewComponent implements OnInit {
     this.selfPanNo = null;
     console.log('data', data);
     this.isExternal = data.isExternal;
-    this.isClinicalSpecialist = !!data.isClinicianSpecialist;
     this.whatsAppNo = data.whatsAppNo;
-    this.specialistType = data.specialistType;
+    this.whatsAppSameAsContact =
+      !!data.whatsAppNo && data.whatsAppNo === data.contactNo;
     this.registrationNo = data.registrationNo;
     this.placeOfWork = data.placeOfWork;
     this.specialisation = data.specialisation;
@@ -1504,6 +1502,7 @@ export class EmployeeMasterNewComponent implements OnInit {
     } else {
       this.enablehealthProfessionalID = false;
     }
+    this.isDoctor = (data.designationName ?? '').toLowerCase() === 'doctor';
     this.userCreationForm.form.patchValue({
       title_Id: data.titleID,
       user_firstname: data.firstName,
@@ -1641,10 +1640,8 @@ export class EmployeeMasterNewComponent implements OnInit {
       modifiedBy: this.createdBy,
       cityID: 1,
       isExternal: this.isExternal,
-      isClinicianSpecialist: this.isClinicalSpecialist,
-      ...(this.isClinicalSpecialist && {
-        whatsAppNo: userCreationFormValue.whatsAppNo,
-        specialistType: userCreationFormValue.specialistType,
+      ...(this.isDoctor && {
+        whatsAppNo: trimOrNull(userCreationFormValue.whatsAppNo),
         registrationNo: normaliseMciNmc(userCreationFormValue.registrationNo),
         placeOfWork: trimOrNull(userCreationFormValue.placeOfWork),
         specialisation: trimOrNull(userCreationFormValue.specialisation),
@@ -1853,6 +1850,11 @@ export class EmployeeMasterNewComponent implements OnInit {
       this.enablehealthProfessionalID = true;
     } else {
       this.enablehealthProfessionalID = false;
+    }
+    this.isDoctor =
+      designationNameValue?.[0]?.designationName?.toLowerCase() === 'doctor';
+    if (!this.isDoctor) {
+      this.clearClinicalSpecialistFields();
     }
   }
 

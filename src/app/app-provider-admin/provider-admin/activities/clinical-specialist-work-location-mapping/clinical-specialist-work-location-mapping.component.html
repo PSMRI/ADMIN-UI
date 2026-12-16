@@ -217,11 +217,11 @@
         <div class="col-3">
           <mat-form-field class="width100">
             <mat-label>Select Role</mat-label>
-            <mat-select formControlName="role" required>
-              <mat-option *ngFor="let item of roles" [value]="item">
-                {{ item.roleName }}
-              </mat-option>
-            </mat-select>
+            <input
+              matInput
+              readonly
+              [value]="form.value.role?.roleName || ''"
+            />
           </mat-form-field>
         </div>
       </div>

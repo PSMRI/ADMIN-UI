@@ -115,19 +115,15 @@ describe('EmployeeMasterNewComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  describe('Clinical Specialist checkbox', () => {
-    it('picks External User when ticked', () => {
-      component.userType = false;
-      component.isClinicalSpecialist = true;
-      component.onClinicalSpecialistChange();
-      expect(component.userType).toBeTrue();
-      expect(component.manipulateEMpIDAndDOJ).toBeTrue();
-    });
-
-    it('is unticked when Internal User is picked', () => {
-      component.isClinicalSpecialist = true;
-      component.changeUserType(false);
-      expect(component.isClinicalSpecialist).toBeFalse();
+  describe('Doctor-only fields', () => {
+    it('copies the contact number into WhatsApp when "same as" is ticked', () => {
+      component.contactNo = '9876543210';
+      component.whatsAppSameAsContact = true;
+      component.onWhatsAppSameChange();
+      expect(component.whatsAppNo).toBe('9876543210');
+      component.whatsAppSameAsContact = false;
+      component.onWhatsAppSameChange();
+      expect(component.whatsAppNo).toBeNull();
     });
 
     it('sends the specialist fields and flag through createNewUser', () => {
@@ -140,12 +136,11 @@ describe('EmployeeMasterNewComponent', () => {
         {
           firstname: 'Asha',
           isExternal: true,
-          isClinicianSpecialist: true,
+          isDoctor: true,
           whatsAppNo: '9876543210',
-          specialistType: 'CHEST_PHYSICIAN',
           registrationNo: 'NMC-CG-12345',
           placeOfWork: null,
-          specialisation: 'Pulmonology',
+          specialisation: 'CHEST_PHYSICIAN',
         },
         { firstname: 'Ravi', isExternal: false },
       ];
@@ -155,15 +150,14 @@ describe('EmployeeMasterNewComponent', () => {
         jasmine.objectContaining({
           firstName: 'Asha',
           isExternal: true,
-          isClinicianSpecialist: true,
           whatsAppNo: '9876543210',
-          specialistType: 'CHEST_PHYSICIAN',
           registrationNo: 'NMC-CG-12345',
           placeOfWork: null,
-          specialisation: 'Pulmonology',
+          specialisation: 'CHEST_PHYSICIAN',
         }),
       );
-      expect(employee.isClinicianSpecialist).toBeFalse();
+      expect(employee.isDoctor).toBeUndefined();
+      expect('isClinicianSpecialist' in specialist).toBeFalse();
       expect(employee.whatsAppNo).toBeUndefined();
       expect('place' in specialist).toBeFalse();
     });
@@ -182,14 +176,12 @@ describe('EmployeeMasterNewComponent', () => {
     spyOn(component, 'resetDoj');
     Object.assign(component, {
       whatsAppNo: '9876543210',
-      specialistType: 'RADIOLOGIST',
       registrationNo: 'NMC-1',
       placeOfWork: 'Raipur',
       specialisation: 'Chest',
     });
     component.resetAllForms();
     expect(component.whatsAppNo).toBeNull();
-    expect(component.specialistType).toBeNull();
     expect(component.registrationNo).toBeNull();
     expect(component.placeOfWork).toBeNull();
     expect(component.specialisation).toBeNull();
