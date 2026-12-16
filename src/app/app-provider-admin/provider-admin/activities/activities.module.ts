@@ -27,7 +27,6 @@ import { ServicelineCdssMappingComponent } from './serviceline-cdss-mapping/serv
 import { SpecialistMappingComponent } from './specialist-mapping/specialist-mapping.component';
 import { WorkLocationMappingComponent } from './work-location-mapping/work-location-mapping.component';
 import { FastBulkSelectDirective } from './work-location-mapping/fast-bulk-select.directive';
-import { ClinicalSpecialistWorkLocationMappingComponent } from './clinical-specialist-work-location-mapping/clinical-specialist-work-location-mapping.component';
 import { UserFacilityMappingComponent } from './work-location-mapping/user-facility-mapping/user-facility-mapping.component';
 import { VillageMasterService } from 'src/app/core/services/adminServices/AdminVillage/village-master-service.service';
 import { CommonServices } from 'src/app/core/services/inventory-services/commonServices';
@@ -140,7 +139,6 @@ import { NikshayBeneficiaryListService } from './services/nikshay-beneficiary-li
     EditInstituteDirectoryComponent,
     WorkLocationMappingComponent,
     FastBulkSelectDirective,
-    ClinicalSpecialistWorkLocationMappingComponent,
     FeedbackComplaintNatureMasterComponent,
     EditFeedbackNatureModalComponent,
     NatureOfComplaintCategoryMappingComponent,
@@ -250,7 +248,6 @@ import { NikshayBeneficiaryListService } from './services/nikshay-beneficiary-li
     InstituteDirectoryMasterComponent,
     EditInstituteDirectoryComponent,
     WorkLocationMappingComponent,
-    ClinicalSpecialistWorkLocationMappingComponent,
     FeedbackComplaintNatureMasterComponent,
     EditFeedbackNatureModalComponent,
     NatureOfComplaintCategoryMappingComponent,
