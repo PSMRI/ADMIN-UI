@@ -535,6 +535,10 @@ export const environment = {
   publishConsentNotice: `${commonBaseURL}customization/consent/notices/publish`,
   validateLegacyConsents: `${commonBaseURL}consent/v1/legacy/validate`,
   importLegacyConsents: `${commonBaseURL}consent/v1/legacy/import`,
+  getConsentPurposes: `${adminBaseUrl}consentPurpose/getPurposes`,
+  saveConsentPurposes: `${adminBaseUrl}consentPurpose/savePurposes`,
+  updateConsentPurpose: `${adminBaseUrl}consentPurpose/updatePurpose`,
+  activateConsentPurpose: `${adminBaseUrl}consentPurpose/activatePurpose`,
   getBenIdForhealthID: `${fhirBaseUrl}healthID/getBenIdForhealthID`,
 
   //ABDM Facility

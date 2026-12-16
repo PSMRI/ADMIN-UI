@@ -37,6 +37,7 @@ import {
 } from '../services/consent-configuration.service';
 import { ProjectMasterService } from '../services/project-master-service.service';
 import { ConsentMessageComponent } from '../consent-message/consent-message.component';
+import { ConsentPurposesComponent } from '../consent-purposes/consent-purposes.component';
 
 /** Labels used when the masters have not loaded or do not name a mode. */
 export const MODE_LABELS: Partial<Record<ConsentMode, string>> = {
@@ -82,6 +83,7 @@ export class ConsentConfigurationComponent implements OnInit {
   ];
 
   @ViewChild(ConsentMessageComponent) message?: ConsentMessageComponent;
+  @ViewChild(ConsentPurposesComponent) purposes?: ConsentPurposesComponent;
 
   @ViewChild(MatPaginator) set paginator(paginator: MatPaginator) {
     this.dataSource.paginator = paginator;
@@ -197,7 +199,7 @@ export class ConsentConfigurationComponent implements OnInit {
   }
 
   back() {
-    if (!this.dirty && !this.message?.dirty) {
+    if (!this.dirty && !this.message?.dirty && !this.purposes?.dirty) {
       this.showList();
       return;
     }
