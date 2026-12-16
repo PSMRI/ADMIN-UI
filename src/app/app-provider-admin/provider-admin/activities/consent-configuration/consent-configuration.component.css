@@ -33,10 +33,6 @@
   color: #c62828;
 }
 
-.consent-config-preview {
-  margin: 16px 0;
-}
-
 .consent-config-actions {
   display: flex;
   justify-content: flex-end;
