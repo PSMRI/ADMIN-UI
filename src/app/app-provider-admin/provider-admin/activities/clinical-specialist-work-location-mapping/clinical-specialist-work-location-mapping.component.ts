@@ -58,6 +58,15 @@ function splitIDs(value: any): number[] {
     .filter((id) => !isNaN(id));
 }
 
+/** A doctor, by designation name (case and spacing ignored). */
+function isDoctor(row: any): boolean {
+  return (
+    String(row?.designationName ?? '')
+      .trim()
+      .toLowerCase() === 'doctor'
+  );
+}
+
 /** One active mapping of a clinical specialist, as listed. */
 export interface ClinicalSpecialistMapping {
   uSRMappingID: any;
@@ -189,11 +198,9 @@ export class ClinicalSpecialistWorkLocationMappingComponent
       .getUserName(this.serviceProviderID)
       .pipe(takeUntil(this.destroy$))
       .subscribe(
-        // Only clinical specialists are mapped here.
+        // Only doctors (clinical specialists) are mapped here.
         (res: any) => {
-          this.users = (res?.data ?? []).filter(
-            (user: any) => user.isClinicianSpecialist === true,
-          );
+          this.users = (res?.data ?? []).filter(isDoctor);
           this.refreshList();
         },
         () => this.alertService.alert('Failed to load users', 'error'),
@@ -221,7 +228,7 @@ export class ClinicalSpecialistWorkLocationMappingComponent
     this.mappings.data = this.mappedRows
       .filter(
         (row: any) =>
-          (specialists.has(row.userID) || row.isClinicianSpecialist === true) &&
+          (specialists.has(row.userID) || isDoctor(row)) &&
           !row.userServciceRoleDeleted &&
           !row.userDeleted &&
           !row.providerServiceMappingDeleted,
@@ -351,7 +358,9 @@ export class ClinicalSpecialistWorkLocationMappingComponent
           }
           this.districts = loaded.districts?.data ?? [];
           this.tus = loaded.tus?.data ?? [];
-          this.roles = loaded.roles?.data ?? [];
+          const clinicalRole = this.pickClinicalSpecialistRole(
+            loaded.roles?.data,
+          );
           // The saved camps come with the mapping (getUserRoleMapped's
           // "camps"); keep any the state's team list no longer offers.
           const savedCamps = mapping.camps;
@@ -372,8 +381,7 @@ export class ClinicalSpecialistWorkLocationMappingComponent
               ) ?? null,
             tus: this.tus.filter((tu) => loaded.tuIDs.includes(tu.nikshayTUID)),
             vanIDs,
-            role:
-              this.roles.find((item) => item.roleID === mapping.roleID) ?? null,
+            role: clinicalRole,
           });
         },
         () =>
@@ -493,6 +501,27 @@ export class ClinicalSpecialistWorkLocationMappingComponent
       );
   }
 
+  /**
+   * Only the Clinical Specialist role applies here. Returns it (and keeps
+   * it as the sole entry of `roles`), or alerts when the service line has none.
+   */
+  private pickClinicalSpecialistRole(list: any): any {
+    const role = (Array.isArray(list) ? list : []).find(
+      (item: any) =>
+        String(item?.roleName ?? '')
+          .trim()
+          .toLowerCase() === 'clinical specialist',
+    );
+    this.roles = role ? [role] : [];
+    if (!role) {
+      this.alertService.alert(
+        'Clinical Specialist role is not created in this service line',
+        'info',
+      );
+    }
+    return role ?? null;
+  }
+
   private loadRoles(state: any) {
     this.workLocationService
       .getAllRoles(state.providerServiceMapID)
@@ -500,7 +529,9 @@ export class ClinicalSpecialistWorkLocationMappingComponent
       .subscribe(
         (res: any) => {
           if (this.form.value.state === state) {
-            this.roles = res?.data ?? [];
+            this.form.patchValue({
+              role: this.pickClinicalSpecialistRole(res?.data),
+            });
           }
         },
         () => this.alertService.alert('Failed to load roles', 'error'),

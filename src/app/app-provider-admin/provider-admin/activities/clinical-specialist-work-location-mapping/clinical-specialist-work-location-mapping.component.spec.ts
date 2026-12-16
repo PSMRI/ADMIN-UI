@@ -43,7 +43,7 @@ describe('ClinicalSpecialistWorkLocationMappingComponent', () => {
     firstName: 'Raj',
     lastName: 'Roy',
     userName: '7700000007',
-    isClinicianSpecialist: true,
+    designationName: 'Doctor',
   };
   const otherUser = { userID: 8, firstName: 'Anu', userName: '7700000008' };
   const stopTB = { serviceID: 8, serviceName: 'Stop TB', isNational: false };

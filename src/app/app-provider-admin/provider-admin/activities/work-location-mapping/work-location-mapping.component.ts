@@ -77,6 +77,15 @@ interface GroupedWorkLocation {
   originalRows: any[];
 }
 
+/** A doctor, by designation name (case and spacing ignored). */
+function isDoctor(row: any): boolean {
+  return (
+    String(row?.designationName ?? '')
+      .trim()
+      .toLowerCase() === 'doctor'
+  );
+}
+
 @Component({
   selector: 'app-work-location-mapping',
   templateUrl: './work-location-mapping.component.html',
@@ -107,7 +116,7 @@ export class WorkLocationMappingComponent
   // Arrays
   filteredRoles: any = '';
   userNamesList: any = [];
-  // Users with isClinicianSpecialist, hidden from this page.
+  // Doctors (by designationName), hidden from this page.
   private clinicalSpecialistIDs = new Set<any>();
   unmappedUserNamesList: any = [];
   services_array: any = [];
@@ -1539,12 +1548,10 @@ export class WorkLocationMappingComponent
             const users: any[] = response.data || [];
             this.clinicalSpecialistIDs = new Set(
               users
-                .filter((user: any) => user.isClinicianSpecialist === true)
+                .filter((user: any) => isDoctor(user))
                 .map((user: any) => user.userID),
             );
-            this.userNamesList = users.filter(
-              (user: any) => user.isClinicianSpecialist !== true,
-            );
+            this.userNamesList = users.filter((user: any) => !isDoctor(user));
             this.hideClinicalSpecialists();
             this.states_array = [];
             this.districts_array = [];
@@ -1568,7 +1575,7 @@ export class WorkLocationMappingComponent
   private hideClinicalSpecialists() {
     const isSpecialist = (group: GroupedWorkLocation) =>
       this.clinicalSpecialistIDs.has(group.userID) ||
-      group.originalRows.some((row: any) => row.isClinicianSpecialist === true);
+      group.originalRows.some((row: any) => isDoctor(row));
     this.groupedWorkLocationsList = (
       this.groupedWorkLocationsList || []
     ).filter((group) => !isSpecialist(group));
