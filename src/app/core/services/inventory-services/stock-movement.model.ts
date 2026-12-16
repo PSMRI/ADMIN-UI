@@ -113,6 +113,33 @@ export interface AssetEntryRequest {
   units: AssetUnitRow[];
 }
 
+/** STOP-681: one opening balance line to save. */
+export interface OpeningBalanceLine {
+  itemID: number;
+  batchNo?: string | null;
+  expiryDate?: string | null;
+  quantity: number;
+  unitCost?: number | null;
+}
+
+/** STOP-681: saved opening balance line, as listed (unitCost only for National roles). */
+export interface OpeningBalanceRow {
+  openingBalanceID: number;
+  openingNo: string;
+  date: string;
+  itemID: number;
+  itemName: string;
+  itemClass: string;
+  batchNo: string | null;
+  expiryDate: string | null;
+  quantity: number;
+  unitCost?: number | null;
+  remarks?: string | null;
+  createdBy: string;
+  modifiedBy?: string | null;
+  modifiedDate?: string | null;
+}
+
 export interface Manufacturer {
   manufacturerID: number;
   manufacturerCode: string;
@@ -703,4 +730,61 @@ export interface StockAdjustment {
   createdBy: string;
   ledgerID: number | null;
   reversed: boolean;
+}
+
+/** STOP-689: one closure of a discrepancy. */
+export interface DiscrepancyClosure {
+  closureType: 'WRITE_OFF' | 'REDISPATCH' | 'RETURN';
+  quantity: number;
+  reason: string;
+  remarks?: string | null;
+  closureDate: string;
+  transferID?: number | null;
+  transferNo?: string | null;
+  transferStatus?: string | null;
+  closedBy: string;
+}
+
+/** STOP-689: short / damaged quantity of a received transfer line. */
+export interface DiscrepancyRow {
+  discrepancyID: number;
+  transferID: number;
+  transferNo: string;
+  transferDate: string;
+  receiptID: number;
+  receiptNo: string;
+  senderStoreID: number;
+  senderStoreName: string;
+  receiverStoreID: number;
+  receiverStoreName: string;
+  itemID: number;
+  itemName: string;
+  batchNo: string | null;
+  shortQty: number;
+  damagedQty: number;
+  closedQty: number;
+  openQty: number;
+  reason: string | null;
+  remarks: string | null;
+  status: 'Open' | 'Partially Closed' | 'Closed' | string;
+  raisedBy: string;
+  raisedDate: string;
+  ageDays: number;
+  overdue: boolean;
+  canClose: boolean;
+  closures: DiscrepancyClosure[];
+}
+
+/** STOP-690: in-app alert of the user's store. */
+export interface InventoryAlert {
+  alertID: number;
+  alertType: 'TRANSFER_NOT_RECEIVED' | 'DISCREPANCY_OPEN' | string;
+  referenceID: number;
+  referenceNo: string | null;
+  message: string;
+  dueSince: string | null;
+  createdDate: string;
+  read: boolean;
+  currentStatus: string | null;
+  resolved: boolean;
 }
