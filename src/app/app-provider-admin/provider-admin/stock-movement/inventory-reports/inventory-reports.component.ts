@@ -50,7 +50,26 @@ type FilterKey =
   | 'warrantyDays'
   | 'role'
   | 'userStatus'
-  | 'userName';
+  | 'userName'
+  | 'movementType';
+
+/** STOP-697: stock ledger movement types, as the API writes them, with their names. */
+export const LEDGER_MOVEMENTS: { value: string; label: string }[] = [
+  { value: 'STOCK_ENTRY', label: 'Stock Entry' },
+  { value: 'PHYSICAL_STOCK_ENTRY', label: 'Physical Stock Entry' },
+  { value: 'OPENING_BALANCE', label: 'Opening Balance' },
+  { value: 'OPENING_ADJUST', label: 'Opening Balance Correction' },
+  { value: 'TRANSFER_OUT', label: 'Transfer Out' },
+  { value: 'TRANSFER_CANCEL', label: 'Transfer Cancelled' },
+  { value: 'RECEIPT_IN', label: 'Receipt' },
+  { value: 'LOCAL_PURCHASE', label: 'Local Purchase' },
+  { value: 'CAMP_ISSUE', label: 'Issue to Camp' },
+  { value: 'CAMP_RETURN', label: 'Camp Return' },
+  { value: 'PATIENT_ISSUE', label: 'Patient Issue' },
+  { value: 'ADJUSTMENT', label: 'Adjustment (Damage / Expiry / Loss)' },
+  { value: 'ADJUSTMENT_REVERSAL', label: 'Adjustment Reversal' },
+];
+const MOVEMENT_LABEL: Record<string, string> = Object.fromEntries(LEDGER_MOVEMENTS.map((m) => [m.value, m.label]));
 
 interface ReportDef {
   id: string;
@@ -68,7 +87,7 @@ export const INVENTORY_REPORTS: ReportDef[] = [
   { id: 'forecast', title: 'Forecasting Report', group: 'Stock', hint: 'Suggested qty = average monthly consumption x months ahead + Min - current stock - in transit.', filters: ['level', 'place', 'itemClass', 'monthsAhead'] },
   { id: 'threshold', title: 'Threshold Report', group: 'Stock', hint: 'Items at or below their Min level (Item to Store Mapping), or out of stock.', filters: ['level', 'place', 'itemClass'] },
   { id: 'nearExpiry', title: 'Near-Expiry / Expired Stock', group: 'Stock', hint: 'Without Days to Expiry, each item category uses its own alert days.', filters: ['level', 'place', 'itemClass', 'days', 'expiryStatus'] },
-  { id: 'stockLedger', title: 'Stock Ledger', group: 'Stock', hint: 'Every stock movement per store and item, with the running balance.', filters: ['place', 'itemClass', 'dates'] },
+  { id: 'stockLedger', title: 'Stock Ledger', group: 'Stock', hint: 'Every stock movement per store and item, with the running balance.', filters: ['place', 'itemClass', 'movementType', 'dates'] },
   { id: 'transferRegister', title: 'Transfer Register', group: 'Registers', hint: 'Transfers and receipts with status and ageing. Reprint a receipt from Stock > Transfer Register.', filters: ['place', 'transferStatus', 'dates'] },
   { id: 'pendingReceipts', title: 'Pending Receipts', group: 'Registers', hint: 'Transfers still In Transit after the given days (default 7).', filters: ['place', 'days'] },
   { id: 'discrepancy', title: 'Discrepancy / Damage', group: 'Registers', hint: 'Short and damaged quantity found at receipt.', filters: ['place', 'reason', 'closure', 'dates'] },
@@ -108,6 +127,7 @@ export class InventoryReportsComponent extends InventoryContextBase implements O
   pageSize = 50;
   loading = false;
   exporting = false;
+  readonly ledgerMovements = LEDGER_MOVEMENTS;
 
   constructor(
     alertService: ConfirmationDialogsService,
@@ -274,6 +294,7 @@ export class InventoryReportsComponent extends InventoryContextBase implements O
     if (this.has('assetType')) q['assetType'] = f['assetType'];
     if (this.has('role')) q['role'] = f['role'];
     if (this.has('userName')) q['userName'] = f['userName'];
+    if (this.has('movementType')) q['movementType'] = f['movementType'];
     return q;
   }
 
@@ -348,6 +369,7 @@ export class InventoryReportsComponent extends InventoryContextBase implements O
     const v = row[key];
     if (v === null || v === undefined) return '';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+    if (key === 'movementType') return MOVEMENT_LABEL[String(v)] ?? String(v);
     return String(v);
   }
 

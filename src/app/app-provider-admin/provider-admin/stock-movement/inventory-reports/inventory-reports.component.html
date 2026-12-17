@@ -176,6 +176,15 @@
             </mat-select>
           </mat-form-field>
         </div>
+        <div class="col-xs-12 col-sm-4 col-md-3" *ngIf="has('movementType')">
+          <mat-form-field [style.width]="'100%'">
+            <mat-label>Movement Type</mat-label>
+            <mat-select name="movementType" [(ngModel)]="f['movementType']">
+              <mat-option [value]="null">All</mat-option>
+              <mat-option *ngFor="let m of ledgerMovements" [value]="m.value">{{ m.label }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('reason')">
           <mat-form-field [style.width]="'100%'">
             <mat-label>Reason</mat-label>
