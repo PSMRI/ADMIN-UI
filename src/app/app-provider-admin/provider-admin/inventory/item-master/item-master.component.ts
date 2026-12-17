@@ -280,10 +280,11 @@ export class ItemMasterComponent implements OnInit {
   }
   getStatesSuccessHandeler(response: any, service: any) {
     const states = response.data ?? [];
-    // STOP-669 (BRD 2.2.K Option A): "All States" only when Serviceline = Inventory. It is saved
-    // under the first state's service mapping with allStates = true and covers every state.
+    // STOP-669 (BRD 2.2.K Option A): "All States" when Serviceline = Inventory, or any service line
+    // that runs in more than one state (UAT: Stop TB in Assam and Chhattisgarh). It is saved under the
+    // first state's service mapping with allStates = true and covers every state of the service line.
     this.states =
-      this.isInventoryService(service) && states.length
+      (this.isInventoryService(service) || states.length > 1) && states.length
         ? [
             {
               stateName: 'All States',
