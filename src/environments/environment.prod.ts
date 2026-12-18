@@ -550,6 +550,13 @@ export const environment = {
 
   // Missing properties that services are trying to use
   getXMLDataUploadUrl: `${adminBaseUrl}bulkRegistration`,
+  getSsdAshaListUrl: `${adminBaseUrl}ssd/asha/list`,
+  syncSsdAshaUrl: `${adminBaseUrl}ssd/asha/sync`,
+  getSsdAnmDistrictsUrl: `${adminBaseUrl}ssd/anm/districts`,
+  getSsdAnmListUrl: `${adminBaseUrl}ssd/anm/list`,
+  syncSsdAnmUrl: `${adminBaseUrl}ssd/anm/sync`,
+  previewSsdMappingUrl: `${adminBaseUrl}ssd/mapping/preview`,
+  applySsdMappingUrl: `${adminBaseUrl}ssd/mapping/apply`,
   getDataUploadErrorExcel: `${adminBaseUrl}download-error-sheet`,
   signatureStatus: `${adminBaseUrl}signature1/status`,
 

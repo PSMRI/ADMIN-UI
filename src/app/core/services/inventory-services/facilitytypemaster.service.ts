@@ -20,7 +20,7 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 //import { Observable } from 'rxjs/Observable';
 import { ConfigService } from '../config/config.service';
 import { environment } from 'src/environments/environment';
@@ -169,6 +169,96 @@ export class FacilityMasterService {
     return this.http.post(environment.get_MappedVillageIDs_Url, {
       blockID: blockID,
     });
+  }
+
+  /** SSD portal ASHA list (Block / Facility / Sub-facility) for SSD Facility Sync. */
+  getSsdAshaList(distId: number, page: number, limit: number) {
+    const params = new HttpParams()
+      .set('distId', String(distId))
+      .set('page', String(page))
+      .set('limit', String(limit));
+    return this.http.get(environment.getSsdAshaListUrl, { params });
+  }
+
+  /** SSD ANM / CHO districts (with counts), for SSD Facility Sync. */
+  getSsdAnmDistricts() {
+    return this.http.get(environment.getSsdAnmDistrictsUrl);
+  }
+
+  /** SSD ANM / CHO list of a district page (block / facility), for SSD Facility Sync. */
+  getSsdAnmList(districtName: string, page: number, limit: number) {
+    const params = new HttpParams()
+      .set('districtName', districtName)
+      .set('designation', 'ALL')
+      .set('page', String(page))
+      .set('limit', String(limit));
+    return this.http.get(environment.getSsdAnmListUrl, { params });
+  }
+
+  /* ---- SSD work location mapping ---- */
+
+  /** Service lines of the admin (same API as Work Location Mapping). */
+  getSsdMapServices(userID: any) {
+    return this.http.post(environment.get_Service_Url_new, { userID: userID });
+  }
+
+  /** States (with providerServiceMapID) of a service line. */
+  getSsdMapStates(userID: any, serviceID: any, isNational: any) {
+    return this.http.post(environment.get_State_Url_new, {
+      userID: userID,
+      serviceID: serviceID,
+      isNational: isNational,
+    });
+  }
+
+  /** Roles of a service line (providerServiceMapID). */
+  getSsdMapRoles(providerServiceMapID: any) {
+    return this.http.post(environment.get_Roles_Url, {
+      providerServiceMapID: providerServiceMapID,
+    });
+  }
+
+  /** Register (create) SSD ASHAs by MCTS id, anywhere in the district (Sync ASHA API). */
+  registerSsdAshas(
+    distId: number,
+    mctsIds: string[],
+    serviceProviderID: any,
+    replaceEmployeeId = false,
+  ) {
+    return this.http.post(environment.syncSsdAshaUrl, {
+      distId: distId,
+      mctsIds: mctsIds,
+      allPages: true,
+      limit: 500,
+      replaceEmployeeId: replaceEmployeeId,
+      serviceProviderID: serviceProviderID ? Number(serviceProviderID) : null,
+    });
+  }
+
+  /** Register (create) SSD ANMs / CHOs by emp_id (Sync ANM / CHO API). */
+  registerSsdAnms(
+    districtName: string,
+    empIds: string[],
+    serviceProviderID: any,
+    replaceEmployeeId = false,
+  ) {
+    return this.http.post(environment.syncSsdAnmUrl, {
+      districtName: districtName,
+      designation: 'ALL',
+      empIds: empIds,
+      allPages: true,
+      limit: 500,
+      replaceEmployeeId: replaceEmployeeId,
+      serviceProviderID: serviceProviderID ? Number(serviceProviderID) : null,
+    });
+  }
+
+  previewSsdMapping(body: any) {
+    return this.http.post(environment.previewSsdMappingUrl, body);
+  }
+
+  applySsdMapping(body: any) {
+    return this.http.post(environment.applySsdMappingUrl, body);
   }
 
   getFacilityTypesByState(stateID: number) {

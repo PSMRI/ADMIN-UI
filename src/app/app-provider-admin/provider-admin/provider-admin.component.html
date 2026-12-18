@@ -115,6 +115,7 @@
     <mat-menu #ReportsMenu="matMenu">
       <button mat-menu-item (click)="show('98')">Inventory Reports</button>
       <button mat-menu-item (click)="show('99')">Inventory Audit Log</button>
+      <button mat-menu-item (click)="show('105')">ASHA Incentives</button>
     </mat-menu>
     <button mat-button [matMenuTriggerFor]="Configuration" class="top-element">
       Configuration
@@ -168,6 +169,12 @@
     <button mat-button [matMenuTriggerFor]="Inventory" class="top-element">
       Inventory
       <span class="caret"></span>
+    </button>
+    <button mat-button class="top-element" (click)="show('84')">
+      SSD Facility Sync
+    </button>
+    <button mat-button class="top-element" (click)="show('85')">
+      SSD Mapping
     </button>
     <mat-menu #Inventory="matMenu">
       <button mat-menu-item [matMenuTriggerFor]="typeMaster">Master</button>
@@ -278,6 +285,7 @@
         ></app-stock-register>
         <app-inventory-reports *ngSwitchCase="98"></app-inventory-reports>
         <app-inventory-audit-log *ngSwitchCase="99"></app-inventory-audit-log>
+        <app-asha-incentive *ngSwitchCase="105"></app-asha-incentive>
         <app-stock-adjustment *ngSwitchCase="100"></app-stock-adjustment>
         <app-asset-entry *ngSwitchCase="101"></app-asset-entry>
         <app-stock-discrepancy *ngSwitchCase="103"></app-stock-discrepancy>
@@ -384,6 +392,8 @@
         <app-facility-type-master *ngSwitchCase="39"></app-facility-type-master>
         <app-master-type-creation *ngSwitchCase="78"></app-master-type-creation>
         <app-facility-creation *ngSwitchCase="79"></app-facility-creation>
+        <app-ssd-facility-sync *ngSwitchCase="84"></app-ssd-facility-sync>
+        <app-ssd-mapping *ngSwitchCase="85" (navigate)="show($event)"></app-ssd-mapping>
         <app-link-existing-facility *ngSwitchCase="80"></app-link-existing-facility>
         <app-nikshay-device-master *ngSwitchCase="90"></app-nikshay-device-master>
         <app-enroll-nikshay-device *ngSwitchCase="84"></app-enroll-nikshay-device>

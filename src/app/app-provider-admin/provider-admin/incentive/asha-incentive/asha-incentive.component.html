@@ -1,0 +1,472 @@
+<div class="container-fluid stock-register">
+  <div class="page-header">
+    <div>
+      <h4><strong>ASHA Incentives</strong></h4>
+      <p class="hint-text">
+        Incentives of all ASHAs: summary per ASHA, every incentive record with its proof documents, and the
+        incentive master. Read only.
+      </p>
+    </div>
+  </div>
+
+  <section class="stock-panel" *ngIf="tab !== 2">
+    <h5 class="panel-title">Filters</h5>
+    <div class="row">
+      <div class="col-xs-12 col-sm-6 col-md-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>State</mat-label>
+          <mat-select name="stateId" [(ngModel)]="stateId" (ngModelChange)="onStateChange()">
+            <mat-option [value]="null">All</mat-option>
+            <mat-option *ngFor="let s of options.states" [value]="s.stateId">{{ s.stateName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>District</mat-label>
+          <mat-select name="districtId" [(ngModel)]="districtId">
+            <mat-option [value]="null">All</mat-option>
+            <mat-option *ngFor="let d of districts" [value]="d.districtId">{{ d.districtName }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Group</mat-label>
+          <mat-select name="group" [(ngModel)]="group" (ngModelChange)="onGroupChange()">
+            <mat-option [value]="null">All</mat-option>
+            <mat-option *ngFor="let g of options.groups" [value]="g">{{ g }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Activity</mat-label>
+          <mat-select name="activityId" [(ngModel)]="activityId">
+            <mat-option [value]="null">All</mat-option>
+            <mat-option *ngFor="let a of activities" [value]="a.id">
+              {{ a.activityName }} <span class="muted">({{ a.groupName }})</span>
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>From Date</mat-label>
+          <input matInput type="date" name="fromDate" [(ngModel)]="fromDate" />
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-3">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>To Date</mat-label>
+          <input matInput type="date" name="toDate" [(ngModel)]="toDate" />
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-2">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Approval Status</mat-label>
+          <mat-select name="approvalStatus" [(ngModel)]="approvalStatus">
+            <mat-option [value]="null">All</mat-option>
+            <mat-option *ngFor="let s of options.approvalStatuses" [value]="s.code">{{ s.label }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-2">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Eligible</mat-label>
+          <mat-select name="isEligible" [(ngModel)]="isEligible">
+            <mat-option [value]="null">All</mat-option>
+            <mat-option value="true">Eligible</mat-option>
+            <mat-option value="false">Not eligible</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-2">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Proof Document</mat-label>
+          <mat-select name="hasDoc" [(ngModel)]="hasDoc">
+            <mat-option [value]="null">All</mat-option>
+            <mat-option value="true">With document</mat-option>
+            <mat-option value="false">Without document</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-6">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Search</mat-label>
+          <input
+            matInput
+            name="search"
+            [(ngModel)]="search"
+            (keyup.enter)="apply()"
+            placeholder="ASHA name, user name, employee ID, beneficiary ID or activity"
+          />
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6 col-md-6 filter-actions">
+        <button mat-raised-button color="primary" type="button" (click)="apply()">Search</button>
+        <button mat-button type="button" (click)="clear()">Clear</button>
+      </div>
+    </div>
+  </section>
+
+  <mat-tab-group [selectedIndex]="tab" (selectedIndexChange)="onTabChange($event)" animationDuration="0ms">
+    <!-- ASHA summary -->
+    <mat-tab label="ASHA Summary">
+      <section class="stock-panel tab-panel">
+        <div class="panel-header">
+          <h5 class="panel-title">ASHAs <span class="count">({{ ashaTotal }})</span></h5>
+          <span class="hint-text">Click an ASHA to see her incentive records.</span>
+        </div>
+        <mat-progress-bar *ngIf="ashaLoading" mode="indeterminate"></mat-progress-bar>
+        <div class="table-scroll">
+          <table mat-table [dataSource]="ashaRows" class="incentive-table">
+            <ng-container matColumnDef="asha">
+              <th mat-header-cell *matHeaderCellDef>ASHA</th>
+              <td mat-cell *matCellDef="let r">
+                <strong>{{ r.ashaName || '-' }}</strong>
+                <div class="muted">{{ r.ashaUserName }}<span *ngIf="r.ashaEmployeeId"> · {{ r.ashaEmployeeId }}</span></div>
+                <div class="muted">User ID {{ r.ashaId }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="location">
+              <th mat-header-cell *matHeaderCellDef>State / District</th>
+              <td mat-cell *matCellDef="let r">{{ r.stateName || '-' }}<div class="muted">{{ r.districtName }}</div></td>
+            </ng-container>
+            <ng-container matColumnDef="records">
+              <th mat-header-cell *matHeaderCellDef class="num">Records</th>
+              <td mat-cell *matCellDef="let r" class="num">{{ r.records }}</td>
+            </ng-container>
+            <ng-container matColumnDef="amount">
+              <th mat-header-cell *matHeaderCellDef class="num">Amount (₹)</th>
+              <td mat-cell *matCellDef="let r" class="num"><strong>{{ r.amount | number }}</strong></td>
+            </ng-container>
+            <ng-container matColumnDef="eligible">
+              <th mat-header-cell *matHeaderCellDef class="num">Eligible</th>
+              <td mat-cell *matCellDef="let r" class="num">{{ r.eligibleRecords }}</td>
+            </ng-container>
+            <ng-container matColumnDef="withDoc">
+              <th mat-header-cell *matHeaderCellDef class="num">With Doc</th>
+              <td mat-cell *matCellDef="let r" class="num">{{ r.recordsWithDoc }}</td>
+            </ng-container>
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef>Approval</th>
+              <td mat-cell *matCellDef="let r" class="status-counts">
+                <span class="badge badge-approved" matTooltip="Approved">{{ r.approved }}</span>
+                <span class="badge badge-verified" matTooltip="Verified">{{ r.verified }}</span>
+                <span class="badge badge-pending" matTooltip="Pending">{{ r.pending }}</span>
+                <span class="badge badge-rejected" matTooltip="Rejected">{{ r.rejected }}</span>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="last">
+              <th mat-header-cell *matHeaderCellDef>Last Record</th>
+              <td mat-cell *matCellDef="let r">{{ r.lastRecordDate | date: 'dd-MM-yyyy' }}</td>
+            </ng-container>
+            <ng-container matColumnDef="action">
+              <th mat-header-cell *matHeaderCellDef></th>
+              <td mat-cell *matCellDef="let r">
+                <button mat-stroked-button color="primary" type="button" (click)="openAsha(r)">Records</button>
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="ashaColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: ashaColumns" class="clickable" (dblclick)="openAsha(row)"></tr>
+          </table>
+        </div>
+        <p class="hint-text spaced" *ngIf="!ashaLoading && !ashaRows.length">No incentives for these filters.</p>
+        <mat-paginator
+          [length]="ashaTotal"
+          [pageIndex]="ashaPageNo - 1"
+          [pageSize]="ashaPageSize"
+          [pageSizeOptions]="pageSizes"
+          (page)="onAshaPage($event)"
+        ></mat-paginator>
+      </section>
+    </mat-tab>
+
+    <!-- Records -->
+    <mat-tab label="Incentive Records">
+      <section class="stock-panel tab-panel">
+        <div class="panel-header">
+          <h5 class="panel-title">Incentive Records <span class="count">({{ totals?.totalRecords || 0 }})</span></h5>
+          <span class="asha-chip" *ngIf="asha">
+            ASHA: <strong>{{ asha.ashaName }}</strong> (User ID {{ asha.ashaId }})
+            <button mat-icon-button type="button" (click)="clearAsha()" matTooltip="All ASHAs">
+              <mat-icon>close</mat-icon>
+            </button>
+          </span>
+        </div>
+
+        <div class="info-strip" *ngIf="totals">
+          <div><span class="muted">Amount</span> <strong>₹ {{ totals.totalAmount | number }}</strong></div>
+          <div><span class="muted">ASHAs</span> <strong>{{ totals.ashaCount }}</strong></div>
+          <div><span class="muted">Eligible</span> <strong>{{ totals.eligibleRecords }}</strong></div>
+          <div><span class="muted">With document</span> <strong>{{ totals.recordsWithDoc }}</strong></div>
+          <div><span class="muted">Approved</span> <strong>{{ totals.approved }}</strong></div>
+          <div><span class="muted">Verified</span> <strong>{{ totals.verified }}</strong></div>
+          <div><span class="muted">Pending</span> <strong>{{ totals.pending }}</strong></div>
+          <div><span class="muted">Rejected</span> <strong>{{ totals.rejected }}</strong></div>
+        </div>
+
+        <mat-progress-bar *ngIf="recordLoading" mode="indeterminate"></mat-progress-bar>
+        <div class="table-scroll">
+          <table mat-table [dataSource]="recordRows" class="incentive-table">
+            <ng-container matColumnDef="date">
+              <th mat-header-cell *matHeaderCellDef>Date</th>
+              <td mat-cell *matCellDef="let r">
+                {{ r.createdDate | date: 'dd-MM-yyyy' }}
+                <div class="muted">#{{ r.id }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="asha">
+              <th mat-header-cell *matHeaderCellDef>ASHA</th>
+              <td mat-cell *matCellDef="let r">
+                {{ r.ashaName || r.ashaUserName || '-' }}
+                <div class="muted">{{ r.ashaUserName }} · {{ r.districtName || r.stateName }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="activity">
+              <th mat-header-cell *matHeaderCellDef>Activity</th>
+              <td mat-cell *matCellDef="let r" class="activity-cell">
+                <span [matTooltip]="r.activityDescription">{{ r.activityName }}</span>
+                <div class="muted">
+                  {{ r.groupName }}<span *ngIf="r.stateActivityCode"> · Code {{ r.stateActivityCode }}</span>
+                </div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="beneficiary">
+              <th mat-header-cell *matHeaderCellDef>Beneficiary</th>
+              <td mat-cell *matCellDef="let r">
+                <ng-container *ngIf="r.benId && r.benId > 0; else noBen">
+                  {{ r.benName || '-' }}
+                  <div class="muted">{{ r.benId }}</div>
+                </ng-container>
+                <ng-template #noBen><span class="muted">-</span></ng-template>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="amount">
+              <th mat-header-cell *matHeaderCellDef class="num">Amount (₹)</th>
+              <td mat-cell *matCellDef="let r" class="num">{{ r.amount | number }}</td>
+            </ng-container>
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef>Approval</th>
+              <td mat-cell *matCellDef="let r">
+                <span class="badge" [ngClass]="statusClass(r.approvalStatus)">
+                  {{ r.approvalStatusLabel || r.approvalStatus || '-' }}
+                </span>
+                <div class="muted" *ngIf="r.verifiedByUserName">by {{ r.verifiedByUserName }}</div>
+                <div class="muted" *ngIf="r.reason" [matTooltip]="r.otherReason">{{ r.reason }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="eligible">
+              <th mat-header-cell *matHeaderCellDef>Eligible</th>
+              <td mat-cell *matCellDef="let r">
+                <span class="badge" [ngClass]="r.isEligible ? 'badge-approved' : 'badge-rejected'">
+                  {{ r.isEligible ? 'Yes' : 'No' }}
+                </span>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="claimed">
+              <th mat-header-cell *matHeaderCellDef>Claimed</th>
+              <td mat-cell *matCellDef="let r">
+                {{ r.isClaimed ? 'Yes' : 'No' }}
+                <div class="muted" *ngIf="r.claimedDate">{{ r.claimedDate | date: 'dd-MM-yyyy' }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="docs">
+              <th mat-header-cell *matHeaderCellDef>Proof</th>
+              <td mat-cell *matCellDef="let r">
+                <button
+                  *ngIf="r.docCount > 0; else noDoc"
+                  mat-stroked-button
+                  color="primary"
+                  type="button"
+                  (click)="openDocs(r)"
+                >
+                  <mat-icon>image</mat-icon> View ({{ r.docCount }})
+                </button>
+                <ng-template #noDoc><span class="muted">No document</span></ng-template>
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="recordColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: recordColumns"></tr>
+          </table>
+        </div>
+        <p class="hint-text spaced" *ngIf="!recordLoading && !recordRows.length">No incentive records for these filters.</p>
+        <mat-paginator
+          [length]="totals?.totalRecords || 0"
+          [pageIndex]="recordPageNo - 1"
+          [pageSize]="recordPageSize"
+          [pageSizeOptions]="pageSizes"
+          (page)="onRecordPage($event)"
+        ></mat-paginator>
+      </section>
+    </mat-tab>
+
+    <!-- Master -->
+    <mat-tab label="Incentive Master">
+      <section class="stock-panel tab-panel">
+        <div class="row">
+          <div class="col-xs-12 col-sm-6 col-md-3">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>State</mat-label>
+              <mat-select name="masterStateCode" [(ngModel)]="masterStateCode">
+                <mat-option [value]="null">All</mat-option>
+                <mat-option *ngFor="let s of options.states" [value]="s.stateId">{{ s.stateName }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>Group</mat-label>
+              <mat-select name="masterGroup" [(ngModel)]="masterGroup">
+                <mat-option [value]="null">All</mat-option>
+                <mat-option *ngFor="let g of options.groups" [value]="g">{{ g }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3">
+            <mat-form-field [style.width]="'100%'">
+              <mat-label>Search</mat-label>
+              <input
+                matInput
+                name="masterSearch"
+                [(ngModel)]="masterSearch"
+                (keyup.enter)="loadMaster()"
+                placeholder="Activity, description, FMR or state code"
+              />
+            </mat-form-field>
+          </div>
+          <div class="col-xs-12 col-sm-6 col-md-3 filter-actions">
+            <mat-checkbox [(ngModel)]="masterIncludeDeleted" name="masterIncludeDeleted">Show deleted</mat-checkbox>
+            <button mat-raised-button color="primary" type="button" (click)="loadMaster()">Search</button>
+            <button mat-button type="button" (click)="clearMaster()">Clear</button>
+          </div>
+        </div>
+        <div class="panel-header">
+          <h5 class="panel-title">Incentive Activities <span class="count">({{ masterRows.length }})</span></h5>
+        </div>
+        <mat-progress-bar *ngIf="masterLoading" mode="indeterminate"></mat-progress-bar>
+        <div class="table-scroll">
+          <table mat-table [dataSource]="masterRows" class="incentive-table">
+            <ng-container matColumnDef="id">
+              <th mat-header-cell *matHeaderCellDef>ID</th>
+              <td mat-cell *matCellDef="let r">{{ r.id }}</td>
+            </ng-container>
+            <ng-container matColumnDef="activity">
+              <th mat-header-cell *matHeaderCellDef>Activity</th>
+              <td mat-cell *matCellDef="let r" class="activity-cell wide">
+                <strong>{{ r.activityName }}</strong>
+                <div class="muted">{{ r.description }}</div>
+                <div class="muted" *ngIf="r.paymentParameter">Paid per: {{ r.paymentParameter }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="group">
+              <th mat-header-cell *matHeaderCellDef>Group</th>
+              <td mat-cell *matCellDef="let r">
+                {{ r.groupName }}<div class="muted">{{ r.groupCategoryName }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="rate">
+              <th mat-header-cell *matHeaderCellDef class="num">Rate (₹)</th>
+              <td mat-cell *matCellDef="let r" class="num">{{ r.rate | number }}</td>
+            </ng-container>
+            <ng-container matColumnDef="state">
+              <th mat-header-cell *matHeaderCellDef>State</th>
+              <td mat-cell *matCellDef="let r">
+                {{ stateName(r.stateCode) || r.stateCode || '-' }}
+                <div class="muted" *ngIf="r.districtCode">District {{ r.districtCode }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="codes">
+              <th mat-header-cell *matHeaderCellDef>Codes</th>
+              <td mat-cell *matCellDef="let r">
+                <div *ngIf="r.stateActivityCode">SSD: {{ r.stateActivityCode }}</div>
+                <div *ngIf="r.fmrCode" class="muted">FMR: {{ r.fmrCode }}</div>
+                <div *ngIf="r.fmrCodeOld" class="muted">Old FMR: {{ r.fmrCodeOld }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="flags">
+              <th mat-header-cell *matHeaderCellDef>Flags</th>
+              <td mat-cell *matCellDef="let r">
+                <span class="badge badge-verified" *ngIf="r.isDefaultActivity">Default</span>
+                <span class="badge badge-rejected" *ngIf="r.isDeleted">Deleted</span>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="usage">
+              <th mat-header-cell *matHeaderCellDef class="num">Records / Amount</th>
+              <td mat-cell *matCellDef="let r" class="num">
+                {{ r.recordCount | number }}
+                <div class="muted">₹ {{ r.totalAmount | number }}</div>
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="masterColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: masterColumns"></tr>
+          </table>
+        </div>
+        <p class="hint-text spaced" *ngIf="masterLoaded && !masterLoading && !masterRows.length">
+          No incentive activities for these filters.
+        </p>
+      </section>
+    </mat-tab>
+  </mat-tab-group>
+</div>
+
+<!-- Document viewer -->
+<div class="doc-overlay" *ngIf="docRecord" (click)="closeDocs()">
+  <div class="doc-box" (click)="$event.stopPropagation()">
+    <div class="doc-header">
+      <div>
+        <h5 class="panel-title">Proof Documents</h5>
+        <div class="muted">
+          #{{ docRecord.id }} · {{ docRecord.activityName }} · {{ docRecord.ashaName || docRecord.ashaUserName }}
+          <span *ngIf="docRecord.benId && docRecord.benId > 0">
+            · Beneficiary {{ docRecord.benName || '' }} ({{ docRecord.benId }})
+          </span>
+        </div>
+      </div>
+      <button mat-icon-button type="button" (click)="closeDocs()" matTooltip="Close">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <mat-progress-bar *ngIf="docLoading" mode="indeterminate"></mat-progress-bar>
+    <p class="hint-text spaced" *ngIf="!docLoading && !docs.length">No document for this incentive.</p>
+
+    <ng-container *ngIf="currentDoc as d">
+      <div class="doc-meta">
+        <span>Document {{ docIndex + 1 }} of {{ docs.length }}</span>
+        <span class="muted">From {{ d.sourceTable || '-' }}</span>
+        <span class="muted" *ngIf="d.benName || d.benId">Beneficiary: {{ d.benName || '-' }} ({{ d.benId || '-' }})</span>
+        <span class="muted">{{ d.createdDate | date: 'dd-MM-yyyy HH:mm' }}</span>
+      </div>
+      <div class="doc-view">
+        <img *ngIf="d.kind === 'image'" [src]="d.src" alt="Proof document" />
+        <iframe *ngIf="d.kind === 'pdf'" [src]="d.src" title="Proof document"></iframe>
+        <pre *ngIf="d.kind === 'text'" class="doc-text">{{ d.doc }}</pre>
+      </div>
+      <div class="doc-actions">
+        <button mat-button type="button" [disabled]="docIndex === 0" (click)="prevDoc()">
+          <mat-icon>chevron_left</mat-icon> Previous
+        </button>
+        <button mat-stroked-button type="button" *ngIf="d.kind !== 'text'" (click)="download(d)">
+          <mat-icon>download</mat-icon> Download
+        </button>
+        <button mat-button type="button" [disabled]="docIndex >= docs.length - 1" (click)="nextDoc()">
+          Next <mat-icon>chevron_right</mat-icon>
+        </button>
+      </div>
+      <div class="doc-thumbs" *ngIf="docs.length > 1">
+        <button
+          type="button"
+          *ngFor="let t of docs; let i = index"
+          class="thumb"
+          [class.active]="i === docIndex"
+          (click)="docIndex = i"
+        >
+          <img *ngIf="t.kind === 'image'" [src]="t.src" alt="" />
+          <span *ngIf="t.kind !== 'image'">{{ t.kind === 'pdf' ? 'PDF' : 'File' }}</span>
+        </button>
+      </div>
+    </ng-container>
+  </div>
+</div>
