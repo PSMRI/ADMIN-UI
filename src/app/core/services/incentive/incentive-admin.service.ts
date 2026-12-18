@@ -162,6 +162,55 @@ export interface IncentiveDocs {
   docs: IncentiveDocRow[];
 }
 
+export interface SsdCandidate {
+  id: number;
+  activityName: string;
+  description: string;
+  groupName: string;
+  rate: number;
+  stateActivityCode: number | null;
+  score: number;
+  rateDiffers: boolean;
+}
+
+export type SsdMatchStatus =
+  | 'MATCHED'
+  | 'CODE_MATCH_DESC_DIFF'
+  | 'DESC_MATCH'
+  | 'NOT_IN_MASTER';
+
+export interface SsdCompareRow {
+  ssdActivityId: number;
+  activityName: string;
+  purpose: string;
+  componentId: number;
+  amount: number;
+  ssdStatus: string;
+  active: boolean;
+  status: SsdMatchStatus;
+  candidates: SsdCandidate[];
+}
+
+export interface SsdCompare {
+  stateCode: number;
+  ssdCount: number;
+  masterCount: number;
+  summary: Record<SsdMatchStatus, number>;
+  notInSsdCount: number;
+  rows: SsdCompareRow[];
+  notInSsd: SsdCandidate[];
+}
+
+export interface SsdAddRequest {
+  ssdActivityId: number;
+  activityName: string;
+  description: string;
+  groupName: string;
+  stateCode: number;
+  rate: number;
+  paymentParameter?: string;
+}
+
 /** Admin API /incentive: FLW incentives of all ASHAs (read only). */
 @Injectable({ providedIn: 'root' })
 export class IncentiveAdminService {
@@ -215,6 +264,39 @@ export class IncentiveAdminService {
     return this.http.get<IncentiveApiResponse<IncentiveAshaPage>>(
       this.url('ashaSummary'),
       { params: this.params(filters) },
+    );
+  }
+
+  compareSsd(
+    stateCode: number | null,
+  ): Observable<IncentiveApiResponse<SsdCompare>> {
+    return this.http.get<IncentiveApiResponse<SsdCompare>>(
+      this.url('ssd/compare'),
+      {
+        params: this.params({ stateCode }),
+      },
+    );
+  }
+
+  updateSsdCode(
+    activityId: number,
+    ssdActivityId: number,
+  ): Observable<IncentiveApiResponse<unknown>> {
+    return this.http.post<IncentiveApiResponse<unknown>>(
+      this.url('ssd/updateCode'),
+      {
+        activityId,
+        ssdActivityId,
+      },
+    );
+  }
+
+  addSsdActivity(
+    req: SsdAddRequest,
+  ): Observable<IncentiveApiResponse<unknown>> {
+    return this.http.post<IncentiveApiResponse<unknown>>(
+      this.url('ssd/add'),
+      req,
     );
   }
 

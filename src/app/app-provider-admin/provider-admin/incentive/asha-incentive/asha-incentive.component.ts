@@ -34,6 +34,10 @@ import {
   IncentiveMasterRow,
   IncentiveRecordRow,
   IncentiveRecordTotals,
+  SsdCandidate,
+  SsdCompare,
+  SsdCompareRow,
+  SsdMatchStatus,
 } from 'src/app/core/services/incentive/incentive-admin.service';
 
 const DEFAULT_ERROR = 'Something went wrong. Please try again.';
@@ -70,14 +74,10 @@ export class AshaIncentiveComponent implements OnInit, OnDestroy {
 
   /** Filters shared by the ASHA summary and the records. */
   stateId: number | null = null;
-  districtId: number | null = null;
-  group: string | null = null;
-  activityId: number | null = null;
   fromDate: string | null = null;
   toDate: string | null = null;
   approvalStatus: number | null = null;
-  isEligible: string | null = null;
-  hasDoc: string | null = null;
+  /** ASHA name. */
   search = '';
   /** ASHA picked from the summary (records of that ASHA only). */
   asha: { ashaId: number; ashaName: string } | null = null;
@@ -103,6 +103,35 @@ export class AshaIncentiveComponent implements OnInit, OnDestroy {
   masterIncludeDeleted = false;
   masterLoading = false;
   masterLoaded = false;
+
+  /** Master vs SSD portal activity list. */
+  ssdStateCode = 5;
+  ssd: SsdCompare | null = null;
+  ssdLoading = false;
+  ssdFilter: SsdMatchStatus | 'NOT_IN_SSD' | 'ALL' = 'ALL';
+  ssdSearch = '';
+  ssdSaving = false;
+  readonly ssdStatuses: SsdMatchStatus[] = [
+    'MATCHED',
+    'CODE_MATCH_DESC_DIFF',
+    'DESC_MATCH',
+    'NOT_IN_MASTER',
+  ];
+  readonly ssdStatusLabels: Record<SsdMatchStatus, string> = {
+    MATCHED: 'Matched',
+    CODE_MATCH_DESC_DIFF: 'Code matches, description differs',
+    DESC_MATCH: 'Description matches - set SSD code',
+    NOT_IN_MASTER: 'Not in master - add',
+  };
+  /** Add-to-master form. */
+  addRow: SsdCompareRow | null = null;
+  addForm = {
+    activityName: '',
+    description: '',
+    groupName: '',
+    rate: 0,
+    paymentParameter: '',
+  };
 
   /** Document viewer. */
   docRecord: IncentiveRecordRow | null = null;
@@ -170,38 +199,8 @@ export class AshaIncentiveComponent implements OnInit, OnDestroy {
 
   /* ---------------- filters ---------------- */
 
-  get districts() {
-    return this.stateId
-      ? this.options.districts.filter((d) => d.stateId === this.stateId)
-      : this.options.districts;
-  }
-
-  get activities() {
-    return this.group
-      ? this.options.activities.filter((a) => a.groupName === this.group)
-      : this.options.activities;
-  }
-
   stateName(id: number | null): string {
     return this.options.states.find((s) => s.stateId === id)?.stateName || '';
-  }
-
-  onStateChange(): void {
-    if (
-      this.districtId &&
-      !this.districts.some((d) => d.districtId === this.districtId)
-    ) {
-      this.districtId = null;
-    }
-  }
-
-  onGroupChange(): void {
-    if (
-      this.activityId &&
-      !this.activities.some((a) => a.id === this.activityId)
-    ) {
-      this.activityId = null;
-    }
   }
 
   apply(): void {
@@ -216,12 +215,7 @@ export class AshaIncentiveComponent implements OnInit, OnDestroy {
 
   clear(): void {
     this.stateId = null;
-    this.districtId = null;
-    this.group = null;
-    this.activityId = null;
     this.approvalStatus = null;
-    this.isEligible = null;
-    this.hasDoc = null;
     this.search = '';
     this.asha = null;
     const now = new Date();
@@ -233,15 +227,10 @@ export class AshaIncentiveComponent implements OnInit, OnDestroy {
   private filters(): Record<string, unknown> {
     return {
       stateId: this.stateId,
-      districtId: this.districtId,
-      group: this.group,
-      activityId: this.activityId,
       fromDate: this.fromDate,
       toDate: this.toDate,
       approvalStatus: this.approvalStatus,
-      isEligible: this.isEligible,
-      hasDoc: this.hasDoc,
-      search: this.search?.trim(),
+      ashaName: this.search?.trim(),
     };
   }
 
@@ -484,6 +473,146 @@ export class AshaIncentiveComponent implements OnInit, OnDestroy {
     this.masterSearch = '';
     this.masterIncludeDeleted = false;
     this.loadMaster();
+  }
+
+  /* ---------------- SSD activity list ---------------- */
+
+  compareSsd(): void {
+    this.ssdLoading = true;
+    this.incentiveService
+      .compareSsd(this.ssdStateCode)
+      .pipe(finalize(() => (this.ssdLoading = false)))
+      .subscribe({
+        next: (res) => {
+          if (this.ok(res)) {
+            this.ssd = res.data;
+          }
+        },
+        error: (err) => this.fail(err),
+      });
+  }
+
+  get ssdRows(): SsdCompareRow[] {
+    if (!this.ssd || this.ssdFilter === 'NOT_IN_SSD') {
+      return [];
+    }
+    const q = this.ssdSearch.trim().toLowerCase();
+    return this.ssd.rows.filter(
+      (r) =>
+        (this.ssdFilter === 'ALL' || r.status === this.ssdFilter) &&
+        (!q ||
+          r.activityName.toLowerCase().includes(q) ||
+          String(r.ssdActivityId) === q ||
+          r.candidates.some(
+            (c) =>
+              (c.activityName || '').toLowerCase().includes(q) ||
+              (c.description || '').toLowerCase().includes(q),
+          )),
+    );
+  }
+
+  ssdStatusClass(status: SsdMatchStatus): string {
+    switch (status) {
+      case 'MATCHED':
+        return 'badge-approved';
+      case 'CODE_MATCH_DESC_DIFF':
+        return 'badge-overdue';
+      case 'DESC_MATCH':
+        return 'badge-verified';
+      default:
+        return 'badge-pending';
+    }
+  }
+
+  setSsdCode(row: SsdCompareRow, c: SsdCandidate): void {
+    const msg =
+      'Set SSD code ' +
+      row.ssdActivityId +
+      ' on "' +
+      c.activityName +
+      '" (' +
+      c.groupName +
+      ')' +
+      (c.stateActivityCode ? ', replacing code ' + c.stateActivityCode : '') +
+      '?';
+    this.alertService
+      .confirm('Update SSD code', msg)
+      .subscribe((ok: boolean) => {
+        if (!ok) return;
+        this.ssdSaving = true;
+        this.incentiveService
+          .updateSsdCode(c.id, row.ssdActivityId)
+          .pipe(finalize(() => (this.ssdSaving = false)))
+          .subscribe({
+            next: (res) => {
+              if (this.ok(res)) {
+                this.alertService.alert('SSD code updated.', 'success');
+                this.masterLoaded = false;
+                this.compareSsd();
+              }
+            },
+            error: (err) => this.fail(err),
+          });
+      });
+  }
+
+  openAdd(row: SsdCompareRow): void {
+    this.addRow = row;
+    this.addForm = {
+      activityName: 'SSD_' + row.ssdActivityId,
+      description: row.activityName,
+      groupName: this.options.groups[0] || '',
+      rate: Math.round(Number(row.amount) || 0),
+      paymentParameter: '',
+    };
+  }
+
+  closeAdd(): void {
+    this.addRow = null;
+  }
+
+  saveAdd(): void {
+    const row = this.addRow;
+    if (!row) return;
+    const f = this.addForm;
+    if (
+      !f.activityName.trim() ||
+      !f.groupName ||
+      f.rate === null ||
+      f.rate < 0
+    ) {
+      this.alertService.alert(
+        'Activity name, group and rate are required.',
+        'error',
+      );
+      return;
+    }
+    this.ssdSaving = true;
+    this.incentiveService
+      .addSsdActivity({
+        ssdActivityId: row.ssdActivityId,
+        activityName: f.activityName.trim(),
+        description: f.description.trim(),
+        groupName: f.groupName,
+        stateCode: this.ssdStateCode,
+        rate: f.rate,
+        paymentParameter: f.paymentParameter.trim(),
+      })
+      .pipe(finalize(() => (this.ssdSaving = false)))
+      .subscribe({
+        next: (res) => {
+          if (this.ok(res)) {
+            this.alertService.alert(
+              'Activity added to the incentive master.',
+              'success',
+            );
+            this.addRow = null;
+            this.masterLoaded = false;
+            this.compareSsd();
+          }
+        },
+        error: (err) => this.fail(err),
+      });
   }
 
   /* ---------------- helpers ---------------- */

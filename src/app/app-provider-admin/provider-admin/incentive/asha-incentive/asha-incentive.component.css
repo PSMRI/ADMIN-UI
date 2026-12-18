@@ -179,3 +179,72 @@
   height: 100%;
   object-fit: cover;
 }
+
+.activity-desc {
+  font-size: 12px;
+  color: #33475b;
+  white-space: normal;
+}
+.ssd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.ssd-chip {
+  border: 1px solid #dde3ea;
+  background: #fff;
+  border-radius: 16px;
+  padding: 4px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ssd-chip.active {
+  background: #1d5fa5;
+  border-color: #1d5fa5;
+  color: #fff;
+}
+.ssd-search {
+  margin-left: auto;
+  min-width: 240px;
+}
+.ssd-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.ssd-table th,
+.ssd-table td {
+  border-bottom: 1px solid #e3e8ee;
+  padding: 8px 10px;
+  vertical-align: top;
+  text-align: left;
+}
+.ssd-table th {
+  background: #f5f7fa;
+  font-weight: 600;
+}
+.ssd-table .num {
+  text-align: right;
+}
+.cand-cell {
+  min-width: 380px;
+}
+.cand {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 4px 0;
+}
+.cand + .cand {
+  border-top: 1px dashed #e3e8ee;
+}
+.warn {
+  color: #b42318;
+  font-weight: 600;
+}
+.add-box {
+  width: min(560px, 100%);
+}

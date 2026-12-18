@@ -115,6 +115,12 @@
     <mat-menu #ReportsMenu="matMenu">
       <button mat-menu-item (click)="show('98')">Inventory Reports</button>
       <button mat-menu-item (click)="show('99')">Inventory Audit Log</button>
+    </mat-menu>
+    <button mat-button [matMenuTriggerFor]="IncentiveMenu" class="top-element">
+      Incentive
+      <span class="caret"></span>
+    </button>
+    <mat-menu #IncentiveMenu="matMenu">
       <button mat-menu-item (click)="show('105')">ASHA Incentives</button>
     </mat-menu>
     <button mat-button [matMenuTriggerFor]="Configuration" class="top-element">

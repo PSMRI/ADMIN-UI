@@ -12,54 +12,13 @@
   <section class="stock-panel" *ngIf="tab !== 2">
     <h5 class="panel-title">Filters</h5>
     <div class="row">
-      <div class="col-xs-12 col-sm-6 col-md-3">
+      <div class="col-xs-12 col-sm-6 col-md-2">
         <mat-form-field [style.width]="'100%'">
           <mat-label>State</mat-label>
-          <mat-select name="stateId" [(ngModel)]="stateId" (ngModelChange)="onStateChange()">
+          <mat-select name="stateId" [(ngModel)]="stateId">
             <mat-option [value]="null">All</mat-option>
             <mat-option *ngFor="let s of options.states" [value]="s.stateId">{{ s.stateName }}</mat-option>
           </mat-select>
-        </mat-form-field>
-      </div>
-      <div class="col-xs-12 col-sm-6 col-md-3">
-        <mat-form-field [style.width]="'100%'">
-          <mat-label>District</mat-label>
-          <mat-select name="districtId" [(ngModel)]="districtId">
-            <mat-option [value]="null">All</mat-option>
-            <mat-option *ngFor="let d of districts" [value]="d.districtId">{{ d.districtName }}</mat-option>
-          </mat-select>
-        </mat-form-field>
-      </div>
-      <div class="col-xs-12 col-sm-6 col-md-3">
-        <mat-form-field [style.width]="'100%'">
-          <mat-label>Group</mat-label>
-          <mat-select name="group" [(ngModel)]="group" (ngModelChange)="onGroupChange()">
-            <mat-option [value]="null">All</mat-option>
-            <mat-option *ngFor="let g of options.groups" [value]="g">{{ g }}</mat-option>
-          </mat-select>
-        </mat-form-field>
-      </div>
-      <div class="col-xs-12 col-sm-6 col-md-3">
-        <mat-form-field [style.width]="'100%'">
-          <mat-label>Activity</mat-label>
-          <mat-select name="activityId" [(ngModel)]="activityId">
-            <mat-option [value]="null">All</mat-option>
-            <mat-option *ngFor="let a of activities" [value]="a.id">
-              {{ a.activityName }} <span class="muted">({{ a.groupName }})</span>
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-      </div>
-      <div class="col-xs-12 col-sm-6 col-md-3">
-        <mat-form-field [style.width]="'100%'">
-          <mat-label>From Date</mat-label>
-          <input matInput type="date" name="fromDate" [(ngModel)]="fromDate" />
-        </mat-form-field>
-      </div>
-      <div class="col-xs-12 col-sm-6 col-md-3">
-        <mat-form-field [style.width]="'100%'">
-          <mat-label>To Date</mat-label>
-          <input matInput type="date" name="toDate" [(ngModel)]="toDate" />
         </mat-form-field>
       </div>
       <div class="col-xs-12 col-sm-6 col-md-2">
@@ -71,39 +30,25 @@
           </mat-select>
         </mat-form-field>
       </div>
-      <div class="col-xs-12 col-sm-6 col-md-2">
+      <div class="col-xs-12 col-sm-6 col-md-3">
         <mat-form-field [style.width]="'100%'">
-          <mat-label>Eligible</mat-label>
-          <mat-select name="isEligible" [(ngModel)]="isEligible">
-            <mat-option [value]="null">All</mat-option>
-            <mat-option value="true">Eligible</mat-option>
-            <mat-option value="false">Not eligible</mat-option>
-          </mat-select>
+          <mat-label>ASHA Name</mat-label>
+          <input matInput name="search" [(ngModel)]="search" (keyup.enter)="apply()" placeholder="Search ASHA by name" />
         </mat-form-field>
       </div>
       <div class="col-xs-12 col-sm-6 col-md-2">
         <mat-form-field [style.width]="'100%'">
-          <mat-label>Proof Document</mat-label>
-          <mat-select name="hasDoc" [(ngModel)]="hasDoc">
-            <mat-option [value]="null">All</mat-option>
-            <mat-option value="true">With document</mat-option>
-            <mat-option value="false">Without document</mat-option>
-          </mat-select>
+          <mat-label>From Date</mat-label>
+          <input matInput type="date" name="fromDate" [(ngModel)]="fromDate" />
         </mat-form-field>
       </div>
-      <div class="col-xs-12 col-sm-6 col-md-6">
+      <div class="col-xs-12 col-sm-6 col-md-2">
         <mat-form-field [style.width]="'100%'">
-          <mat-label>Search</mat-label>
-          <input
-            matInput
-            name="search"
-            [(ngModel)]="search"
-            (keyup.enter)="apply()"
-            placeholder="ASHA name, user name, employee ID, beneficiary ID or activity"
-          />
+          <mat-label>To Date</mat-label>
+          <input matInput type="date" name="toDate" [(ngModel)]="toDate" />
         </mat-form-field>
       </div>
-      <div class="col-xs-12 col-sm-6 col-md-6 filter-actions">
+      <div class="col-xs-12 col-md-1 filter-actions">
         <button mat-raised-button color="primary" type="button" (click)="apply()">Search</button>
         <button mat-button type="button" (click)="clear()">Clear</button>
       </div>
@@ -227,7 +172,8 @@
             <ng-container matColumnDef="activity">
               <th mat-header-cell *matHeaderCellDef>Activity</th>
               <td mat-cell *matCellDef="let r" class="activity-cell">
-                <span [matTooltip]="r.activityDescription">{{ r.activityName }}</span>
+                <strong>{{ r.activityName }}</strong>
+                <div class="activity-desc" *ngIf="r.activityDescription">{{ r.activityDescription }}</div>
                 <div class="muted">
                   {{ r.groupName }}<span *ngIf="r.stateActivityCode"> · Code {{ r.stateActivityCode }}</span>
                 </div>
@@ -407,6 +353,147 @@
           No incentive activities for these filters.
         </p>
       </section>
+
+      <section class="stock-panel">
+        <div class="panel-header">
+          <div>
+            <h5 class="panel-title">Compare with SSD Portal</h5>
+            <p class="hint-text">
+              SSD activity ID = SSD code (state activity code) in the master. Where a description matches, set the SSD
+              code; where an SSD activity is not in the master, add it.
+            </p>
+          </div>
+          <div class="filter-actions">
+            <mat-form-field>
+              <mat-label>State</mat-label>
+              <mat-select name="ssdStateCode" [(ngModel)]="ssdStateCode">
+                <mat-option *ngFor="let s of options.states" [value]="s.stateId">{{ s.stateName }}</mat-option>
+                <mat-option *ngIf="!options.states.length" [value]="5">5</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <button mat-raised-button color="primary" type="button" [disabled]="ssdLoading" (click)="compareSsd()">
+              <mat-icon>sync</mat-icon> Fetch SSD &amp; Compare
+            </button>
+          </div>
+        </div>
+        <mat-progress-bar *ngIf="ssdLoading || ssdSaving" mode="indeterminate"></mat-progress-bar>
+
+        <ng-container *ngIf="ssd">
+          <div class="ssd-chips">
+            <button type="button" class="ssd-chip" [class.active]="ssdFilter === 'ALL'" (click)="ssdFilter = 'ALL'">
+              All SSD <strong>{{ ssd.ssdCount }}</strong>
+            </button>
+            <button
+              type="button"
+              class="ssd-chip"
+              *ngFor="let st of ssdStatuses"
+              [class.active]="ssdFilter === st"
+              (click)="ssdFilter = st"
+            >
+              {{ ssdStatusLabels[st] }} <strong>{{ ssd.summary[st] || 0 }}</strong>
+            </button>
+            <button
+              type="button"
+              class="ssd-chip"
+              [class.active]="ssdFilter === 'NOT_IN_SSD'"
+              (click)="ssdFilter = 'NOT_IN_SSD'"
+            >
+              Master code not in SSD <strong>{{ ssd.notInSsdCount }}</strong>
+            </button>
+            <mat-form-field class="ssd-search">
+              <mat-label>Search</mat-label>
+              <input matInput name="ssdSearch" [(ngModel)]="ssdSearch" placeholder="Name, description or SSD ID" />
+            </mat-form-field>
+          </div>
+
+          <div class="table-scroll" *ngIf="ssdFilter !== 'NOT_IN_SSD'">
+            <table class="ssd-table">
+              <thead>
+                <tr>
+                  <th>SSD ID</th>
+                  <th>SSD Activity</th>
+                  <th class="num">SSD Amount (₹)</th>
+                  <th>Status</th>
+                  <th>Master Activity</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let r of ssdRows">
+                  <td><strong>{{ r.ssdActivityId }}</strong></td>
+                  <td class="activity-cell wide">
+                    {{ r.activityName }}
+                    <div class="muted">
+                      {{ r.purpose }} · Component {{ r.componentId }}
+                      <span class="badge badge-rejected" *ngIf="!r.active">SSD: {{ r.ssdStatus }}</span>
+                    </div>
+                  </td>
+                  <td class="num">{{ r.amount | number }}</td>
+                  <td><span class="badge" [ngClass]="ssdStatusClass(r.status)">{{ ssdStatusLabels[r.status] }}</span></td>
+                  <td colspan="2" class="cand-cell">
+                    <div class="cand" *ngFor="let c of r.candidates">
+                      <div class="cand-text">
+                        <strong>{{ c.activityName }}</strong>
+                        <span class="muted"> ({{ c.groupName }}) · #{{ c.id }}</span>
+                        <div class="activity-desc">{{ c.description || '-' }}</div>
+                        <div class="muted">
+                          SSD code: {{ c.stateActivityCode ?? '-' }} · Rate ₹{{ c.rate }}
+                          <span class="warn" *ngIf="c.rateDiffers">(SSD ₹{{ r.amount }})</span>
+                          · Match {{ c.score * 100 | number: '1.0-0' }}%
+                        </div>
+                      </div>
+                      <button
+                        *ngIf="c.stateActivityCode !== r.ssdActivityId"
+                        mat-stroked-button
+                        color="primary"
+                        type="button"
+                        [disabled]="ssdSaving"
+                        (click)="setSsdCode(r, c)"
+                      >
+                        Set SSD code {{ r.ssdActivityId }}
+                      </button>
+                    </div>
+                    <div class="cand" *ngIf="!r.candidates.length || r.status === 'CODE_MATCH_DESC_DIFF'">
+                      <span class="muted" *ngIf="!r.candidates.length">No matching activity in the master.</span>
+                      <span></span>
+                      <button mat-raised-button color="primary" type="button" [disabled]="ssdSaving" (click)="openAdd(r)">
+                        <mat-icon>add</mat-icon> Add to master
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="hint-text spaced" *ngIf="!ssdRows.length">Nothing here.</p>
+          </div>
+
+          <div class="table-scroll" *ngIf="ssdFilter === 'NOT_IN_SSD'">
+            <table class="ssd-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Master Activity</th>
+                  <th>Group</th>
+                  <th>SSD Code</th>
+                  <th class="num">Rate (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let m of ssd.notInSsd">
+                  <td>{{ m.id }}</td>
+                  <td class="activity-cell wide">
+                    <strong>{{ m.activityName }}</strong>
+                    <div class="activity-desc">{{ m.description }}</div>
+                  </td>
+                  <td>{{ m.groupName }}</td>
+                  <td>{{ m.stateActivityCode }}</td>
+                  <td class="num">{{ m.rate }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+      </section>
     </mat-tab>
   </mat-tab-group>
 </div>
@@ -468,5 +555,55 @@
         </button>
       </div>
     </ng-container>
+  </div>
+</div>
+
+<!-- Add SSD activity to master -->
+<div class="doc-overlay" *ngIf="addRow" (click)="closeAdd()">
+  <div class="doc-box add-box" (click)="$event.stopPropagation()">
+    <div class="doc-header">
+      <div>
+        <h5 class="panel-title">Add SSD Activity to Master</h5>
+        <div class="muted">SSD {{ addRow.ssdActivityId }} · {{ addRow.activityName }} · ₹{{ addRow.amount }}</div>
+      </div>
+      <button mat-icon-button type="button" (click)="closeAdd()"><mat-icon>close</mat-icon></button>
+    </div>
+    <mat-form-field [style.width]="'100%'">
+      <mat-label>Activity Name (code)</mat-label>
+      <input matInput required name="addName" [(ngModel)]="addForm.activityName" />
+      <mat-hint>Upper case, used by the FLW app (e.g. FULL_ANC)</mat-hint>
+    </mat-form-field>
+    <mat-form-field [style.width]="'100%'">
+      <mat-label>Description</mat-label>
+      <textarea matInput rows="2" name="addDesc" [(ngModel)]="addForm.description"></textarea>
+    </mat-form-field>
+    <div class="row">
+      <div class="col-xs-12 col-sm-6">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Group</mat-label>
+          <mat-select required name="addGroup" [(ngModel)]="addForm.groupName">
+            <mat-option *ngFor="let g of options.groups" [value]="g">{{ g }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Rate (₹)</mat-label>
+          <input matInput required type="number" min="0" name="addRate" [(ngModel)]="addForm.rate" />
+        </mat-form-field>
+      </div>
+    </div>
+    <mat-form-field [style.width]="'100%'">
+      <mat-label>Payment Parameter</mat-label>
+      <input matInput name="addParam" [(ngModel)]="addForm.paymentParameter" placeholder="e.g. Per Case" />
+    </mat-form-field>
+    <p class="hint-text">
+      State {{ stateName(ssdStateCode) || ssdStateCode }} · SSD code {{ addRow.ssdActivityId }}. The FLW app creates
+      incentives only for activities its code knows by name.
+    </p>
+    <div class="doc-actions">
+      <button mat-button type="button" (click)="closeAdd()">Cancel</button>
+      <button mat-raised-button color="primary" type="button" [disabled]="ssdSaving" (click)="saveAdd()">Add</button>
+    </div>
   </div>
 </div>
