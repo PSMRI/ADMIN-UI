@@ -29,6 +29,7 @@ import { StockDiscrepancyComponent } from './stock-movement/stock-discrepancy/st
 import { OpeningBalanceComponent } from './stock-movement/opening-balance/opening-balance.component';
 import { InventoryAlertsComponent } from './stock-movement/inventory-alerts/inventory-alerts.component';
 import { StockMovementService } from 'src/app/core/services/inventory-services/stock-movement.service';
+import { AshaIncentiveComponent } from './incentive/asha-incentive/asha-incentive.component';
 
 @NgModule({
   declarations: [
@@ -42,6 +43,7 @@ import { StockMovementService } from 'src/app/core/services/inventory-services/s
     StockDiscrepancyComponent,
     OpeningBalanceComponent,
     InventoryAlertsComponent,
+    AshaIncentiveComponent,
     // AddQuestionnaireComponent,
     // EditQuestionnaireComponent,
     // SnomedCodeSearchComponent,

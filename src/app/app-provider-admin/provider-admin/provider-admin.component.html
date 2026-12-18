@@ -115,6 +115,7 @@
     <mat-menu #ReportsMenu="matMenu">
       <button mat-menu-item (click)="show('98')">Inventory Reports</button>
       <button mat-menu-item (click)="show('99')">Inventory Audit Log</button>
+      <button mat-menu-item (click)="show('105')">ASHA Incentives</button>
     </mat-menu>
     <button mat-button [matMenuTriggerFor]="Configuration" class="top-element">
       Configuration
@@ -284,6 +285,7 @@
         ></app-stock-register>
         <app-inventory-reports *ngSwitchCase="98"></app-inventory-reports>
         <app-inventory-audit-log *ngSwitchCase="99"></app-inventory-audit-log>
+        <app-asha-incentive *ngSwitchCase="105"></app-asha-incentive>
         <app-stock-adjustment *ngSwitchCase="100"></app-stock-adjustment>
         <app-asset-entry *ngSwitchCase="101"></app-asset-entry>
         <app-stock-discrepancy *ngSwitchCase="103"></app-stock-discrepancy>

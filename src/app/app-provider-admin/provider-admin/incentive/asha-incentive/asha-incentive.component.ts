@@ -1,0 +1,511 @@
+/*
+ * AMRIT – Accessible Medical Records via Integrated Technology
+ * Integrated EHR (Electronic Health Records) Solution
+ *
+ * Copyright (C) "Piramal Swasthya Management and Research Institute"
+ *
+ * This file is part of AMRIT.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see https://www.gnu.org/licenses/.
+ */
+
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { PageEvent } from '@angular/material/paginator';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { finalize } from 'rxjs';
+import { ConfirmationDialogsService } from 'src/app/core/services/dialog/confirmation.service';
+import {
+  IncentiveAdminService,
+  IncentiveApiResponse,
+  IncentiveAshaRow,
+  IncentiveDocRow,
+  IncentiveFilterOptions,
+  IncentiveMasterRow,
+  IncentiveRecordRow,
+  IncentiveRecordTotals,
+} from 'src/app/core/services/incentive/incentive-admin.service';
+
+const DEFAULT_ERROR = 'Something went wrong. Please try again.';
+
+/** How a document's content is shown. */
+interface ViewDoc extends IncentiveDocRow {
+  kind: 'image' | 'pdf' | 'text';
+  src?: SafeResourceUrl;
+  objectUrl?: string;
+}
+
+/**
+ * FLW incentives of all ASHAs (read only): ASHA-wise summary, the incentive records with their
+ * documents (images / files kept from the form the incentive came from) and the incentive master.
+ */
+@Component({
+  selector: 'app-asha-incentive',
+  templateUrl: './asha-incentive.component.html',
+  styleUrls: [
+    '../../stock-movement/stock-register/stock-register.component.css',
+    './asha-incentive.component.css',
+  ],
+})
+export class AshaIncentiveComponent implements OnInit, OnDestroy {
+  readonly pageSizes = [25, 50, 100, 200];
+
+  options: IncentiveFilterOptions = {
+    states: [],
+    districts: [],
+    groups: [],
+    activities: [],
+    approvalStatuses: [],
+  };
+
+  /** Filters shared by the ASHA summary and the records. */
+  stateId: number | null = null;
+  districtId: number | null = null;
+  group: string | null = null;
+  activityId: number | null = null;
+  fromDate: string | null = null;
+  toDate: string | null = null;
+  approvalStatus: number | null = null;
+  isEligible: string | null = null;
+  hasDoc: string | null = null;
+  search = '';
+  /** ASHA picked from the summary (records of that ASHA only). */
+  asha: { ashaId: number; ashaName: string } | null = null;
+
+  tab = 0;
+
+  ashaRows: IncentiveAshaRow[] = [];
+  ashaTotal = 0;
+  ashaPageNo = 1;
+  ashaPageSize = 25;
+  ashaLoading = false;
+
+  recordRows: IncentiveRecordRow[] = [];
+  totals: IncentiveRecordTotals | null = null;
+  recordPageNo = 1;
+  recordPageSize = 25;
+  recordLoading = false;
+
+  masterRows: IncentiveMasterRow[] = [];
+  masterStateCode: number | null = null;
+  masterGroup: string | null = null;
+  masterSearch = '';
+  masterIncludeDeleted = false;
+  masterLoading = false;
+  masterLoaded = false;
+
+  /** Document viewer. */
+  docRecord: IncentiveRecordRow | null = null;
+  docs: ViewDoc[] = [];
+  docLoading = false;
+  docIndex = 0;
+
+  readonly ashaColumns = [
+    'asha',
+    'location',
+    'records',
+    'amount',
+    'eligible',
+    'withDoc',
+    'status',
+    'last',
+    'action',
+  ];
+  readonly recordColumns = [
+    'date',
+    'asha',
+    'activity',
+    'beneficiary',
+    'amount',
+    'status',
+    'eligible',
+    'claimed',
+    'docs',
+  ];
+  readonly masterColumns = [
+    'id',
+    'activity',
+    'group',
+    'rate',
+    'state',
+    'codes',
+    'flags',
+    'usage',
+  ];
+
+  constructor(
+    private incentiveService: IncentiveAdminService,
+    private alertService: ConfirmationDialogsService,
+    private sanitizer: DomSanitizer,
+  ) {}
+
+  ngOnInit(): void {
+    const now = new Date();
+    this.fromDate = this.day(new Date(now.getFullYear(), now.getMonth(), 1));
+    this.toDate = this.day(now);
+    this.incentiveService.getFilters().subscribe({
+      next: (res) => {
+        if (this.ok(res)) {
+          this.options = res.data;
+        }
+      },
+      error: (err) => this.fail(err),
+    });
+    this.loadAshas();
+  }
+
+  ngOnDestroy(): void {
+    this.revokeDocs();
+  }
+
+  /* ---------------- filters ---------------- */
+
+  get districts() {
+    return this.stateId
+      ? this.options.districts.filter((d) => d.stateId === this.stateId)
+      : this.options.districts;
+  }
+
+  get activities() {
+    return this.group
+      ? this.options.activities.filter((a) => a.groupName === this.group)
+      : this.options.activities;
+  }
+
+  stateName(id: number | null): string {
+    return this.options.states.find((s) => s.stateId === id)?.stateName || '';
+  }
+
+  onStateChange(): void {
+    if (
+      this.districtId &&
+      !this.districts.some((d) => d.districtId === this.districtId)
+    ) {
+      this.districtId = null;
+    }
+  }
+
+  onGroupChange(): void {
+    if (
+      this.activityId &&
+      !this.activities.some((a) => a.id === this.activityId)
+    ) {
+      this.activityId = null;
+    }
+  }
+
+  apply(): void {
+    if (this.fromDate && this.toDate && this.fromDate > this.toDate) {
+      this.alertService.alert('From Date cannot be after To Date.', 'error');
+      return;
+    }
+    this.ashaPageNo = 1;
+    this.recordPageNo = 1;
+    this.reloadTab();
+  }
+
+  clear(): void {
+    this.stateId = null;
+    this.districtId = null;
+    this.group = null;
+    this.activityId = null;
+    this.approvalStatus = null;
+    this.isEligible = null;
+    this.hasDoc = null;
+    this.search = '';
+    this.asha = null;
+    const now = new Date();
+    this.fromDate = this.day(new Date(now.getFullYear(), now.getMonth(), 1));
+    this.toDate = this.day(now);
+    this.apply();
+  }
+
+  private filters(): Record<string, unknown> {
+    return {
+      stateId: this.stateId,
+      districtId: this.districtId,
+      group: this.group,
+      activityId: this.activityId,
+      fromDate: this.fromDate,
+      toDate: this.toDate,
+      approvalStatus: this.approvalStatus,
+      isEligible: this.isEligible,
+      hasDoc: this.hasDoc,
+      search: this.search?.trim(),
+    };
+  }
+
+  onTabChange(index: number): void {
+    this.tab = index;
+    this.reloadTab();
+  }
+
+  private reloadTab(): void {
+    if (this.tab === 0) {
+      this.loadAshas();
+    } else if (this.tab === 1) {
+      this.loadRecords();
+    } else if (!this.masterLoaded) {
+      this.loadMaster();
+    }
+  }
+
+  /* ---------------- ASHA summary ---------------- */
+
+  loadAshas(): void {
+    this.ashaLoading = true;
+    this.incentiveService
+      .getAshaSummary({
+        ...this.filters(),
+        pageNo: this.ashaPageNo,
+        pageSize: this.ashaPageSize,
+      })
+      .pipe(finalize(() => (this.ashaLoading = false)))
+      .subscribe({
+        next: (res) => {
+          if (this.ok(res)) {
+            this.ashaRows = res.data.rows || [];
+            this.ashaTotal = res.data.total || 0;
+          }
+        },
+        error: (err) => this.fail(err),
+      });
+  }
+
+  onAshaPage(e: PageEvent): void {
+    this.ashaPageNo = e.pageIndex + 1;
+    this.ashaPageSize = e.pageSize;
+    this.loadAshas();
+  }
+
+  openAsha(row: IncentiveAshaRow): void {
+    this.asha = {
+      ashaId: row.ashaId,
+      ashaName: row.ashaName || row.ashaUserName,
+    };
+    this.recordPageNo = 1;
+    // the tab group's selectedIndexChange loads the records
+    this.tab = 1;
+  }
+
+  clearAsha(): void {
+    this.asha = null;
+    this.recordPageNo = 1;
+    this.loadRecords();
+  }
+
+  /* ---------------- records ---------------- */
+
+  loadRecords(): void {
+    this.recordLoading = true;
+    this.incentiveService
+      .getRecords({
+        ...this.filters(),
+        ashaId: this.asha?.ashaId,
+        pageNo: this.recordPageNo,
+        pageSize: this.recordPageSize,
+      })
+      .pipe(finalize(() => (this.recordLoading = false)))
+      .subscribe({
+        next: (res) => {
+          if (this.ok(res)) {
+            this.recordRows = res.data.rows || [];
+            this.totals = res.data.totals;
+          }
+        },
+        error: (err) => this.fail(err),
+      });
+  }
+
+  onRecordPage(e: PageEvent): void {
+    this.recordPageNo = e.pageIndex + 1;
+    this.recordPageSize = e.pageSize;
+    this.loadRecords();
+  }
+
+  statusClass(code: number): string {
+    switch (code) {
+      case 105:
+        return 'badge-approved';
+      case 101:
+        return 'badge-verified';
+      case 103:
+        return 'badge-rejected';
+      case 104:
+        return 'badge-overdue';
+      default:
+        return 'badge-pending';
+    }
+  }
+
+  /* ---------------- documents ---------------- */
+
+  openDocs(row: IncentiveRecordRow): void {
+    this.revokeDocs();
+    this.docRecord = row;
+    this.docs = [];
+    this.docIndex = 0;
+    this.docLoading = true;
+    this.incentiveService
+      .getDocs(row.id)
+      .pipe(finalize(() => (this.docLoading = false)))
+      .subscribe({
+        next: (res) => {
+          if (this.ok(res)) {
+            this.docRecord = {
+              ...row,
+              ...(res.data.record || {}),
+            } as IncentiveRecordRow;
+            this.docs = (res.data.docs || []).map((d) => this.toView(d));
+          }
+        },
+        error: (err) => this.fail(err),
+      });
+  }
+
+  closeDocs(): void {
+    this.revokeDocs();
+    this.docRecord = null;
+    this.docs = [];
+  }
+
+  get currentDoc(): ViewDoc | null {
+    return this.docs[this.docIndex] || null;
+  }
+
+  prevDoc(): void {
+    if (this.docIndex > 0) {
+      this.docIndex--;
+    }
+  }
+
+  nextDoc(): void {
+    if (this.docIndex < this.docs.length - 1) {
+      this.docIndex++;
+    }
+  }
+
+  download(doc: ViewDoc): void {
+    if (doc.kind === 'text') {
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = doc.objectUrl || '';
+    a.download =
+      'incentive-' +
+      doc.incentiveRecordId +
+      '-' +
+      doc.id +
+      (doc.kind === 'pdf' ? '.pdf' : '.jpg');
+    a.click();
+  }
+
+  /** Base64 image / PDF (with or without a data: prefix) shown inline; anything else as text. */
+  private toView(d: IncentiveDocRow): ViewDoc {
+    const raw = (d.doc || '').trim();
+    let mime = '';
+    let b64 = raw;
+    const m = /^data:([^;]+);base64,(.*)$/s.exec(raw);
+    if (m) {
+      mime = m[1];
+      b64 = m[2];
+    } else if (raw.startsWith('/9j/')) {
+      mime = 'image/jpeg';
+    } else if (raw.startsWith('iVBOR')) {
+      mime = 'image/png';
+    } else if (raw.startsWith('R0lGOD')) {
+      mime = 'image/gif';
+    } else if (raw.startsWith('UklGR')) {
+      mime = 'image/webp';
+    } else if (raw.startsWith('JVBER')) {
+      mime = 'application/pdf';
+    }
+    if (!mime) {
+      return { ...d, kind: 'text' };
+    }
+    try {
+      const bin = atob(b64.replace(/\s/g, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      const objectUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      return {
+        ...d,
+        kind: mime === 'application/pdf' ? 'pdf' : 'image',
+        objectUrl,
+        src: this.sanitizer.bypassSecurityTrustResourceUrl(objectUrl),
+      };
+    } catch {
+      return { ...d, kind: 'text' };
+    }
+  }
+
+  private revokeDocs(): void {
+    this.docs.forEach((d) => d.objectUrl && URL.revokeObjectURL(d.objectUrl));
+  }
+
+  /* ---------------- master ---------------- */
+
+  loadMaster(): void {
+    this.masterLoading = true;
+    this.incentiveService
+      .getMaster({
+        stateCode: this.masterStateCode,
+        group: this.masterGroup,
+        search: this.masterSearch?.trim(),
+        includeDeleted: this.masterIncludeDeleted,
+      })
+      .pipe(finalize(() => (this.masterLoading = false)))
+      .subscribe({
+        next: (res) => {
+          if (this.ok(res)) {
+            this.masterRows = res.data || [];
+            this.masterLoaded = true;
+          }
+        },
+        error: (err) => this.fail(err),
+      });
+  }
+
+  clearMaster(): void {
+    this.masterStateCode = null;
+    this.masterGroup = null;
+    this.masterSearch = '';
+    this.masterIncludeDeleted = false;
+    this.loadMaster();
+  }
+
+  /* ---------------- helpers ---------------- */
+
+  private ok<T>(res: IncentiveApiResponse<T>): boolean {
+    if (res && res.statusCode === 200) {
+      return true;
+    }
+    this.alertService.alert(res?.errorMessage || DEFAULT_ERROR, 'error');
+    return false;
+  }
+
+  private fail(err: any): void {
+    this.alertService.alert(
+      err?.error?.errorMessage || err?.message || DEFAULT_ERROR,
+      'error',
+    );
+  }
+
+  private day(d: Date): string {
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + mm + '-' + dd;
+  }
+}
