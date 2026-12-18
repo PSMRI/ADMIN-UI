@@ -12,6 +12,8 @@ import { CategorySubcategoryProvisioningComponent } from './category-subcategory
 import { EditCategorySubcategoryComponent } from './category-subcategory-provisioning/edit-category-subcategory/edit-category-subcategory.component';
 import { EmployeeMasterNewComponent } from './employee-master-new/employee-master-new.component';
 import { EmployeeMasterBulkUploadComponent } from './employee-master-bulk-upload/employee-master-bulk-upload.component';
+import { AshaSsdSyncComponent } from './asha-ssd-sync/asha-ssd-sync.component';
+import { AnmSsdSyncComponent } from './anm-ssd-sync/anm-ssd-sync.component';
 import {
   FeedbackTypeMasterComponent,
   EditFeedbackModalComponent,
@@ -177,6 +179,8 @@ import { NikshayBeneficiaryListService } from './services/nikshay-beneficiary-li
     LegacyConsentUploadComponent,
     AddFieldsToProjectComponent,
     EmployeeMasterBulkUploadComponent,
+    AshaSsdSyncComponent,
+    AnmSsdSyncComponent,
     UserFacilityMappingComponent,
     LinkExistingFacilityComponent,
     NikshayDeviceMasterComponent,

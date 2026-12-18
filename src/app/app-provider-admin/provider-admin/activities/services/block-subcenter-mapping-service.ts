@@ -56,17 +56,66 @@ export class BlockSubcenterMappingService {
       this.sessionStorage.getItem('userName') ||
       '';
 
-      const serviceProviderID =
-            this.sessionStorage.getItem('service_providerID') ||
-            this.sessionStorage.getItem('service_providerID') ||
-            '';
-
+    const serviceProviderID =
+      this.sessionStorage.getItem('service_providerID') ||
+      this.sessionStorage.getItem('service_providerID') ||
+      '';
 
     const params = new HttpParams()
-        .set('userName', userName)
-        .set('serviceProviderID', serviceProviderID)
+      .set('userName', userName)
+      .set('serviceProviderID', serviceProviderID);
     return this.http.post(environment.getXMLDataUploadUrl, formData, {
       params,
+    });
+  }
+
+  /** SSD portal ASHA list for one district page, compared with m_User. */
+  getSsdAshaList(distId: number, page: number, limit: number) {
+    const params = new HttpParams()
+      .set('distId', String(distId))
+      .set('page', String(page))
+      .set('limit', String(limit));
+    return this.http.get(environment.getSsdAshaListUrl, { params });
+  }
+
+  /** Sync SSD ASHAs into m_User: mctsIds (one / selected), whole page, or allPages. */
+  syncSsdAsha(body: any) {
+    const serviceProviderID = this.sessionStorage.getItem('service_providerID');
+    return this.http.post(environment.syncSsdAshaUrl, {
+      ...body,
+      serviceProviderID: serviceProviderID ? Number(serviceProviderID) : null,
+    });
+  }
+
+  /** Districts in the SSD ANM / CHO list (with counts). refresh = reload from SSD. */
+  getSsdAnmDistricts(refresh = false) {
+    const params = new HttpParams().set('refresh', String(refresh));
+    return this.http.get(environment.getSsdAnmDistrictsUrl, { params });
+  }
+
+  /** SSD ANM / CHO of a district page, compared with m_User. */
+  getSsdAnmList(
+    districtName: string,
+    designation: string,
+    page: number,
+    limit: number,
+    refresh = false,
+  ) {
+    const params = new HttpParams()
+      .set('districtName', districtName)
+      .set('designation', designation || 'ALL')
+      .set('page', String(page))
+      .set('limit', String(limit))
+      .set('refresh', String(refresh));
+    return this.http.get(environment.getSsdAnmListUrl, { params });
+  }
+
+  /** Sync SSD ANM / CHO: empIds (one / selected), page, allPages, replaceEmployeeId, forceCreate. */
+  syncSsdAnm(body: any) {
+    const serviceProviderID = this.sessionStorage.getItem('service_providerID');
+    return this.http.post(environment.syncSsdAnmUrl, {
+      ...body,
+      serviceProviderID: serviceProviderID ? Number(serviceProviderID) : null,
     });
   }
 

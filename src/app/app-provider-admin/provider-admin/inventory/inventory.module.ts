@@ -35,6 +35,8 @@ import { MyIndentsComponent } from './indent/my-indents/my-indents.component';
 import { IndentDetailComponent } from './indent/indent-detail/indent-detail.component';
 import { IndentRegisterComponent } from './indent/indent-register/indent-register.component';
 import { ApproveIndentsComponent } from './indent/approve-indents/approve-indents.component';
+import { SsdFacilitySyncComponent } from './facility-hierarchy/ssd-facility-sync/ssd-facility-sync.component';
+import { SsdMappingComponent } from './facility-hierarchy/ssd-mapping/ssd-mapping.component';
 
 @NgModule({
   declarations: [
@@ -66,6 +68,8 @@ import { ApproveIndentsComponent } from './indent/approve-indents/approve-indent
     IndentDetailComponent,
     IndentRegisterComponent,
     ApproveIndentsComponent,
+    SsdFacilitySyncComponent,
+    SsdMappingComponent,
   ],
   imports: [
     CommonModule,
@@ -100,6 +104,8 @@ import { ApproveIndentsComponent } from './indent/approve-indents/approve-indent
     ItemToFacilityMappingComponent,
     AssetListComponent,
     IndentPageComponent,
+    SsdFacilitySyncComponent,
+    SsdMappingComponent,
   ],
 })
 export class InventoryModule {}
