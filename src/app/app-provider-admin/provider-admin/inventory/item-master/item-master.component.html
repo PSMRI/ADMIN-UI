@@ -33,7 +33,7 @@
             <mat-option
               *ngFor="let item of states"
               [value]="item"
-              (click)="setProviderServiceMapID(item.providerServiceMapID)"
+              (click)="setProviderServiceMapID(item.providerServiceMapID, item)"
             >
               {{ item.stateName }}
             </mat-option>
@@ -277,7 +277,7 @@
               *ngFor="let item of states"
               [value]="item"
               (selectionChange)="
-                setProviderServiceMapID(item.providerServiceMapID)
+                setProviderServiceMapID(item.providerServiceMapID, item)
               "
             >
               {{ item.stateName }}

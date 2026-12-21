@@ -27,6 +27,8 @@ import {
   AfterViewInit,
 } from '@angular/core';
 import { NgForm } from '@angular/forms';
+import { forkJoin, Observable, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { ItemService } from '../services/item.service';
 import { CommonServices } from 'src/app/core/services/inventory-services/commonServices';
 import { dataService } from 'src/app/core/services/dataService/data.service';
@@ -250,9 +252,11 @@ export class ItemMasterComponent implements OnInit {
       this.drugName = 'Non-EDL';
     }
   }
-  setProviderServiceMapID(providerServiceMapID: any) {
+  setProviderServiceMapID(providerServiceMapID: any, stateItem?: any) {
     console.log('providerServiceMapID', providerServiceMapID);
     this.providerServiceMapID = providerServiceMapID;
+    // remember which state entry was picked (needed to detect "All States")
+    this.selectedStateItem = stateItem ?? this.state;
     this.assetRecords = [];
     this.assetTypeFilter = 'All types';
     this.clearAssetForm();
@@ -264,6 +268,72 @@ export class ItemMasterComponent implements OnInit {
     this.manufacturerList(this.providerServiceMapID);
     this.unitOfMeasuresList(this.providerServiceMapID);
     this.routeAdminList(this.providerServiceMapID);
+  }
+
+  /** State entry picked in the State dropdown (set in setProviderServiceMapID). */
+  selectedStateItem: any;
+
+  /**
+   * providerServiceMapIDs whose master data (UOM, category, form, etc.) should be
+   * loaded. For "All States" this is every state of the service line
+   * (e.g. Assam + Chhattisgarh); otherwise only the selected state's mapping.
+   */
+  getMapIDsToLoad(providerServiceMapID: any): any[] {
+    const picked = this.selectedStateItem ?? this.state;
+    if (!picked?.allStates) {
+      return [providerServiceMapID];
+    }
+    const ids: any[] = [];
+    (this.states || []).forEach((st: any) => {
+      const id = st?.providerServiceMapID;
+      if (id != null && !ids.includes(id)) {
+        ids.push(id);
+      }
+    });
+    return ids.length ? ids : [providerServiceMapID];
+  }
+
+  /**
+   * Calls a master API for every mapping ID, merges the results, removes
+   * duplicates by ID (falls back to name), and passes { data: merged } to
+   * the existing success handler.
+   */
+  loadMergedMaster(
+    providerServiceMapID: any,
+    apiCall: (psmID: any) => Observable<any>,
+    idKey: string,
+    nameKey: string,
+    handler: (res: any) => void,
+    label: string,
+  ) {
+    const ids = this.getMapIDsToLoad(providerServiceMapID);
+    forkJoin(
+      ids.map((id: any) =>
+        apiCall(id).pipe(
+          catchError((err: any) => {
+            console.log('ERROR in fetching ' + label + ' for psmID ' + id, err);
+            return of({ data: [] });
+          }),
+        ),
+      ),
+    ).subscribe((responses: any[]) => {
+      const seen = new Set<string>();
+      const merged: any[] = [];
+      responses.forEach((res: any) => {
+        const rows = res && Array.isArray(res.data) ? res.data : [];
+        rows.forEach((row: any) => {
+          const key =
+            row?.[idKey] != null
+              ? 'id:' + row[idKey]
+              : 'name:' + String(row?.[nameKey] ?? '').trim().toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            merged.push(row);
+          }
+        });
+      });
+      handler({ data: merged });
+    });
   }
 
   getStates(service: any) {
@@ -439,12 +509,14 @@ export class ItemMasterComponent implements OnInit {
     }
   }
   getCategoriesList(providerServiceMapID: any) {
-    this.itemService
-      .getAllItemsCategory(this.providerServiceMapID, 0)
-      .subscribe((categoryResponse: any) => {
-        this.categoriesSuccesshandler(categoryResponse),
-          (err: any) => console.log('ERROR in fetching category list');
-      });
+    this.loadMergedMaster(
+      providerServiceMapID,
+      (id: any) => this.itemService.getAllItemsCategory(id, 0),
+      'itemCategoryID',
+      'itemCategoryName',
+      (res: any) => this.categoriesSuccesshandler(res),
+      'category list',
+    );
   }
   categoriesSuccesshandler(categoryResponse: any) {
     this.edit_categories = categoryResponse.data;
@@ -454,12 +526,14 @@ export class ItemMasterComponent implements OnInit {
     console.log('categories List', this.categories);
   }
   getDosageList(providerServiceMapID: any) {
-    this.itemService
-      .getAllDosages(this.providerServiceMapID)
-      .subscribe((dosageResponse: any) => {
-        this.dosageSuccesshandler(dosageResponse),
-          (err: any) => console.log('ERROR in fetching dosage list');
-      });
+    this.loadMergedMaster(
+      providerServiceMapID,
+      (id: any) => this.itemService.getAllDosages(id),
+      'itemFormID',
+      'itemForm',
+      (res: any) => this.dosageSuccesshandler(res),
+      'dosage list',
+    );
   }
   dosageSuccesshandler(dosageResponse: any) {
     this.edit_dosages = dosageResponse.data;
@@ -469,16 +543,14 @@ export class ItemMasterComponent implements OnInit {
     console.log('dosage list', this.dosages);
   }
   pharmacologiesList(providerServiceMapID: any) {
-    console.log('check inside pharma');
-
-    this.itemService
-      .getAllPharmacologyCategory(this.providerServiceMapID)
-      .subscribe((pharmacologyResponse: any) => {
-        console.log('pharmacologyResponse', pharmacologyResponse);
-
-        this.pharmacologySuccesshandler(pharmacologyResponse),
-          (err: any) => console.log('ERROR in fetching pharmacological list');
-      });
+    this.loadMergedMaster(
+      providerServiceMapID,
+      (id: any) => this.itemService.getAllPharmacologyCategory(id),
+      'pharmacologyCategoryID',
+      'pharmCategoryName',
+      (res: any) => this.pharmacologySuccesshandler(res),
+      'pharmacological list',
+    );
   }
   pharmacologySuccesshandler(pharmacologyResponse: any) {
     // debugger;
@@ -489,16 +561,14 @@ export class ItemMasterComponent implements OnInit {
     console.log('pharmacology', this.pharmacologies);
   }
   manufacturerList(providerServiceMapID: any) {
-    console.log('check inside manufacturer');
-
-    this.itemService
-      .getAllManufacturers(this.providerServiceMapID)
-      .subscribe((manufacturerResponse: any) => {
-        console.log('manufacturerResponse', manufacturerResponse);
-
-        this.manufacturerSuccesshandler(manufacturerResponse),
-          (err: any) => console.log('ERROR in fetching manufacturer list');
-      });
+    this.loadMergedMaster(
+      providerServiceMapID,
+      (id: any) => this.itemService.getAllManufacturers(id),
+      'manufacturerID',
+      'manufacturerName',
+      (res: any) => this.manufacturerSuccesshandler(res),
+      'manufacturer list',
+    );
   }
   manufacturerSuccesshandler(manufacturerResponse: any) {
     this.edit_Manufacturerlist = manufacturerResponse.data;
@@ -508,16 +578,14 @@ export class ItemMasterComponent implements OnInit {
     console.log('manufacturers', this.manufacturers);
   }
   unitOfMeasuresList(providerServiceMapID: any) {
-    // debugger;
-    console.log('check inside Uom');
-    this.itemService
-      .getAllUoms(this.providerServiceMapID)
-      .subscribe((uomResponse: any) => {
-        console.log('uomResponse', uomResponse);
-
-        this.uomSuccesshandler(uomResponse),
-          (err: any) => console.log('ERROR in fetching Uom list');
-      });
+    this.loadMergedMaster(
+      providerServiceMapID,
+      (id: any) => this.itemService.getAllUoms(id),
+      'uOMID',
+      'uOMName',
+      (res: any) => this.uomSuccesshandler(res),
+      'Uom list',
+    );
   }
   uomSuccesshandler(uomResponse: any) {
     this.edit_measures = uomResponse.data;
@@ -525,14 +593,14 @@ export class ItemMasterComponent implements OnInit {
     console.log('measures', this.measures);
   }
   routeAdminList(providerServiceMapID: any) {
-    console.log('check inside route');
-    this.itemService
-      .getAllRoutes(this.providerServiceMapID)
-      .subscribe((routeResponse: any) => {
-        console.log('routeResponse', routeResponse);
-        this.routeSuccesshandler(routeResponse),
-          (err: any) => console.log('ERROR in fetching route list');
-      });
+    this.loadMergedMaster(
+      providerServiceMapID,
+      (id: any) => this.itemService.getAllRoutes(id),
+      'routeID',
+      'routeName',
+      (res: any) => this.routeSuccesshandler(res),
+      'route list',
+    );
   }
   routeSuccesshandler(routeResponse: any) {
     this.edit_routes = routeResponse.data;
