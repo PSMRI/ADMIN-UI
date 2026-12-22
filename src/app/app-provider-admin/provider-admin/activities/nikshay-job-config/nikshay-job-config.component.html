@@ -32,12 +32,13 @@
         <div class="history-header">
           <div class="job-title">Job Run History</div>
           <div class="history-filter">
-            <mat-form-field class="trigger-type-field">
+            <mat-form-field floatLabel="always" class="trigger-type-field">
               <mat-label>Trigger Type</mat-label>
               <mat-select
                 name="triggerTypeFilter"
                 [(ngModel)]="triggerTypeFilter"
                 [disabled]="isLoadingHistory"
+                placeholder="All"
               >
                 <mat-option [value]="null">All</mat-option>
                 <mat-option

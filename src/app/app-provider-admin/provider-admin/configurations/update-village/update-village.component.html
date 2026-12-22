@@ -245,12 +245,13 @@
         class="col-12 col-sm-6 col-md-4 col-lg-3 m-t-10"
         *ngIf="hasFacilities"
       >
-        <mat-form-field [style.width]="'100%'">
+        <mat-form-field floatLabel="always" [style.width]="'100%'">
           <mat-label>Facility (optional)</mat-label>
           <mat-select
             [(ngModel)]="facility"
             name="facility"
             (selectionChange)="onFacilityChange()"
+            placeholder="All villages in block"
           >
             <mat-option [value]="null">All villages in block</mat-option>
             <mat-option *ngFor="let item of facilitiesList" [value]="item">

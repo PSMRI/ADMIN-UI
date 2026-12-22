@@ -88,45 +88,45 @@
           </div>
         </ng-container>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('level')">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Level</mat-label>
-            <mat-select name="level" [(ngModel)]="f['level']">
+            <mat-select name="level" [(ngModel)]="f['level']" placeholder="All levels">
               <mat-option [value]="null">All levels</mat-option>
               <mat-option *ngFor="let l of levels" [value]="l">{{ l }}</mat-option>
             </mat-select>
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="showState">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>State</mat-label>
-            <mat-select name="stateID" [ngModel]="f['stateID']" (ngModelChange)="selectStateFilter($event)">
+            <mat-select name="stateID" [ngModel]="f['stateID']" (ngModelChange)="selectStateFilter($event)" placeholder="All states">
               <mat-option [value]="null">All states</mat-option>
               <mat-option *ngFor="let o of stateOptions" [value]="o.value">{{ o.label }}</mat-option>
             </mat-select>
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="showDistrict">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>District</mat-label>
-            <mat-select name="districtID" [ngModel]="f['districtID']" (ngModelChange)="selectDistrictFilter($event)">
+            <mat-select name="districtID" [ngModel]="f['districtID']" (ngModelChange)="selectDistrictFilter($event)" placeholder="All districts">
               <mat-option [value]="null">All districts</mat-option>
               <mat-option *ngFor="let o of districtOptions" [value]="o.value">{{ o.label }}</mat-option>
             </mat-select>
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="showBlock">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Block / TU</mat-label>
-            <mat-select name="blockID" [(ngModel)]="f['blockID']">
+            <mat-select name="blockID" [(ngModel)]="f['blockID']" placeholder="All blocks / TUs">
               <mat-option [value]="null">All blocks / TUs</mat-option>
               <mat-option *ngFor="let o of blockOptions" [value]="o.value">{{ o.label }}</mat-option>
             </mat-select>
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('itemClass')">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Item Class</mat-label>
-            <mat-select name="itemClass" [(ngModel)]="f['itemClass']">
+            <mat-select name="itemClass" [(ngModel)]="f['itemClass']" placeholder="All">
               <mat-option [value]="null">All</mat-option>
               <mat-option *ngFor="let c of itemClasses" [value]="c">{{ c }}</mat-option>
             </mat-select>
@@ -155,9 +155,9 @@
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('expiryStatus')">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Status</mat-label>
-            <mat-select name="expiryStatus" [(ngModel)]="f['status']">
+            <mat-select name="expiryStatus" [(ngModel)]="f['status']" placeholder="All">
               <mat-option [value]="null">All</mat-option>
               <mat-option value="NearExpiry">Near expiry</mat-option>
               <mat-option value="Expired">Expired</mat-option>
@@ -165,9 +165,9 @@
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('transferStatus')">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Status</mat-label>
-            <mat-select name="transferStatus" [(ngModel)]="f['status']">
+            <mat-select name="transferStatus" [(ngModel)]="f['status']" placeholder="All">
               <mat-option [value]="null">All</mat-option>
               <mat-option value="In Transit">In Transit</mat-option>
               <mat-option value="Partially Received">Partially Received</mat-option>
@@ -177,9 +177,9 @@
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-3" *ngIf="has('movementType')">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Movement Type</mat-label>
-            <mat-select name="movementType" [(ngModel)]="f['movementType']">
+            <mat-select name="movementType" [(ngModel)]="f['movementType']" placeholder="All">
               <mat-option [value]="null">All</mat-option>
               <mat-option *ngFor="let m of ledgerMovements" [value]="m.value">{{ m.label }}</mat-option>
             </mat-select>
@@ -192,9 +192,9 @@
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('closure')">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Closure</mat-label>
-            <mat-select name="closure" [(ngModel)]="f['status']">
+            <mat-select name="closure" [(ngModel)]="f['status']" placeholder="All">
               <mat-option [value]="null">All</mat-option>
               <mat-option value="Open">Open</mat-option>
               <mat-option value="WrittenOff">Written off</mat-option>
@@ -204,9 +204,9 @@
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('approval')">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Approval</mat-label>
-            <mat-select name="approval" [(ngModel)]="f['status']">
+            <mat-select name="approval" [(ngModel)]="f['status']" placeholder="All">
               <mat-option [value]="null">All</mat-option>
               <mat-option value="Pending">Pending</mat-option>
               <mat-option value="Approved">Approved</mat-option>
@@ -215,9 +215,9 @@
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('assetType')">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Type of Asset</mat-label>
-            <mat-select name="assetType" [(ngModel)]="f['assetType']">
+            <mat-select name="assetType" [(ngModel)]="f['assetType']" placeholder="All">
               <mat-option [value]="null">All</mat-option>
               <mat-option value="Medical Assets">Medical Assets</mat-option>
               <mat-option value="IT Assets">IT Assets</mat-option>
@@ -233,9 +233,9 @@
           </mat-form-field>
         </div>
         <div class="col-xs-12 col-sm-4 col-md-2" *ngIf="has('userStatus')">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Status</mat-label>
-            <mat-select name="userStatus" [(ngModel)]="f['status']">
+            <mat-select name="userStatus" [(ngModel)]="f['status']" placeholder="All">
               <mat-option [value]="null">All</mat-option>
               <mat-option value="Active">Active</mat-option>
               <mat-option value="Inactive">Inactive</mat-option>
