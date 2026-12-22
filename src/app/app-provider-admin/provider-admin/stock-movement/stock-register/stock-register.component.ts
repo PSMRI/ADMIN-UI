@@ -49,6 +49,8 @@ import {
   TransferReceipt,
   TransferStatus,
   TransferSummary,
+  InactiveStatus,
+  InactiveStock,
 } from 'src/app/core/services/inventory-services/stock-movement.model';
 import {
   RECEIVER_LEVELS,
@@ -128,6 +130,19 @@ export class StockRegisterComponent implements OnChanges {
 
   context: StoreContext | null = null;
   level: StockLevel | null = null;
+
+  // ---- Stock inactive (National Admin) ----
+  readonly inactiveStatuses: InactiveStatus[] = ['Inactive', 'Active', 'All'];
+  inactiveStatus: InactiveStatus = 'Inactive';
+  inactiveStock: InactiveStock[] = [];
+  inactiveLoading = false;
+  inactiveLoadFailed = false;
+  /** The batch whose "Mark inactive" form is open. */
+  inactivateTarget: { itemID: number; batchNo: string; label: string } | null =
+    null;
+  inactivateReason = '';
+  inactivating = false;
+  activatingID: number | null = null;
   contextLoaded = false;
   contextLoading = false;
   /** Why the store could not be loaded (L1 errorMessage, e.g. 403 or 5000). */
@@ -427,6 +442,9 @@ export class StockRegisterComponent implements OnChanges {
       case 'stock-availability':
         this.loadStock();
         this.loadInTransitCounts();
+        this.inactivateTarget = null;
+        this.inactiveStatus = 'Inactive';
+        if (this.isNational) this.loadInactiveStock();
         this.storeStockLevel = '';
         this.storeStockStatus = '';
         this.storeStockPageNo = 1;
@@ -1123,6 +1141,114 @@ export class StockRegisterComponent implements OnChanges {
 
   trackRow(_index: number, row: ItemStockRow): number {
     return row.itemID;
+  }
+
+  // ---- Stock inactive (National Admin) ----
+
+  get isNational(): boolean {
+    return this.level === 'National';
+  }
+
+  openInactivate(row: ItemStockRow, batch: ItemBatch, event?: Event): void {
+    event?.stopPropagation();
+    this.inactivateTarget = {
+      itemID: row.itemID,
+      batchNo: batch.batchNo,
+      label: row.label,
+    };
+    this.inactivateReason = '';
+  }
+
+  isInactivateOpen(row: ItemStockRow, batch: ItemBatch): boolean {
+    return (
+      this.inactivateTarget?.itemID === row.itemID &&
+      this.inactivateTarget?.batchNo === batch.batchNo
+    );
+  }
+
+  closeInactivate(): void {
+    this.inactivateTarget = null;
+    this.inactivateReason = '';
+  }
+
+  inactivateBatch(): void {
+    const target = this.inactivateTarget;
+    const reason = this.inactivateReason.trim();
+    if (!target) return;
+    if (!reason) {
+      this.alertService.alert('Enter the reason for making the stock inactive.', 'error');
+      return;
+    }
+    this.alertService
+      .confirm(
+        'Confirm',
+        `Make batch ${target.batchNo} of ${target.label} inactive? It is taken out of usable stock until you make it active again.`,
+      )
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.inactivating = true;
+        this.call(
+          this.stockService.inactivateStock(target.itemID, target.batchNo, reason),
+          (result) => {
+            this.alertService.alert(
+              `Batch ${target.batchNo} is now inactive (${this.formatQuantity(result?.quantity ?? 0)} units).`,
+              'success',
+            );
+            this.closeInactivate();
+            this.loadStock();
+            this.loadInactiveStock();
+          },
+          () => (this.inactivating = false),
+        );
+      });
+  }
+
+  setInactiveStatus(status: InactiveStatus): void {
+    this.inactiveStatus = status;
+    this.loadInactiveStock();
+  }
+
+  loadInactiveStock(): void {
+    if (!this.isNational) return;
+    this.inactiveLoading = true;
+    this.inactiveLoadFailed = false;
+    this.call(
+      this.stockService.getInactiveStock(this.inactiveStatus),
+      (rows) => (this.inactiveStock = rows ?? []),
+      () => (this.inactiveLoading = false),
+      () => {
+        this.inactiveLoadFailed = true;
+        this.inactiveStock = [];
+      },
+    );
+  }
+
+  activateBatch(row: InactiveStock): void {
+    this.alertService
+      .confirm(
+        'Confirm',
+        `Make batch ${row.batchNo || '-'} of ${row.itemName} active again? ${this.formatQuantity(row.quantity)} units go back into usable stock.`,
+      )
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.activatingID = row.inactiveID;
+        this.call(
+          this.stockService.activateStock(row.inactiveID),
+          () => {
+            this.alertService.alert(
+              `Batch ${row.batchNo || '-'} is active again.`,
+              'success',
+            );
+            this.loadStock();
+            this.loadInactiveStock();
+          },
+          () => (this.activatingID = null),
+        );
+      });
+  }
+
+  trackInactive(_index: number, row: InactiveStock): number {
+    return row.inactiveID;
   }
 
   // ---- Helpers ----

@@ -68,6 +68,8 @@ export const LEDGER_MOVEMENTS: { value: string; label: string }[] = [
   { value: 'PATIENT_ISSUE', label: 'Patient Issue' },
   { value: 'ADJUSTMENT', label: 'Adjustment (Damage / Expiry / Loss)' },
   { value: 'ADJUSTMENT_REVERSAL', label: 'Adjustment Reversal' },
+  { value: 'STOCK_INACTIVE', label: 'Made Inactive' },
+  { value: 'STOCK_ACTIVE', label: 'Made Active Again' },
 ];
 const MOVEMENT_LABEL: Record<string, string> = Object.fromEntries(LEDGER_MOVEMENTS.map((m) => [m.value, m.label]));
 

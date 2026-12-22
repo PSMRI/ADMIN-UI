@@ -186,6 +186,32 @@ export interface ItemBatch {
   availableQty: number;
   unitCost?: number;
   nearExpiry: boolean;
+  /** National only: true when the batch was never sent on a transfer, so it can be made inactive. */
+  canInactivate?: boolean;
+}
+
+export type InactiveStatus = 'Inactive' | 'Active' | 'All';
+
+export interface InactiveStock {
+  inactiveID: number;
+  itemID: number;
+  itemName: string;
+  itemClass: string | null;
+  batchNo: string | null;
+  expiryDate: string | null;
+  quantity: number;
+  reason: string;
+  status: 'Inactive' | 'Active';
+  inactiveBy: string | null;
+  inactiveDate: string | null;
+  activatedBy: string | null;
+  activatedDate: string | null;
+  activateReason: string | null;
+}
+
+export interface StockInactiveResult {
+  inactiveID: number;
+  quantity: number;
 }
 
 /** L7 */
