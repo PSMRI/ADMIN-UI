@@ -260,3 +260,14 @@
   padding-top: 6px;
   text-align: center;
 }
+
+.inactivate-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inactivate-reason {
+  flex: 1 1 320px;
+}

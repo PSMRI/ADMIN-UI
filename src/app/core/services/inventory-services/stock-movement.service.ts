@@ -77,6 +77,9 @@ import {
   OpeningBalanceAssetLine,
   OpeningBalanceAssetRow,
   InventoryAlert,
+  InactiveStatus,
+  InactiveStock,
+  StockInactiveResult,
 } from './stock-movement.model';
 
 export interface ListFilter {
@@ -241,6 +244,29 @@ export class StockMovementService {
     reason: string,
   ): Observable<ApiResponse<TransferCancelled>> {
     return this.post('transfer/cancel', { transferID, reason });
+  }
+
+  /** National Admin: make a batch that was never transferred inactive (taken out of usable stock). */
+  inactivateStock(
+    itemID: number,
+    batchNo: string,
+    reason: string,
+  ): Observable<ApiResponse<StockInactiveResult>> {
+    return this.post('stockInactive/inactivate', { itemID, batchNo, reason });
+  }
+
+  /** National Admin: put an inactive batch back into usable stock. */
+  activateStock(
+    inactiveID: number,
+    reason?: string,
+  ): Observable<ApiResponse<StockInactiveResult>> {
+    return this.post('stockInactive/activate', { inactiveID, reason });
+  }
+
+  getInactiveStock(
+    status: InactiveStatus,
+  ): Observable<ApiResponse<InactiveStock[]>> {
+    return this.post('stockInactive/list', { status });
   }
 
   /**

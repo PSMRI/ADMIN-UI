@@ -652,6 +652,7 @@
                             Unit Cost
                           </th>
                           <th></th>
+                          <th *ngIf="isNational"></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -671,7 +672,60 @@
                               >Near expiry</span
                             >
                           </td>
+                          <td class="text-end" *ngIf="isNational">
+                            <button
+                              type="button"
+                              mat-stroked-button
+                              color="warn"
+                              *ngIf="batch.canInactivate && !isInactivateOpen(row, batch)"
+                              (click)="openInactivate(row, batch, $event)"
+                            >
+                              Mark inactive
+                            </button>
+                          </td>
                         </tr>
+                        <ng-container *ngFor="let batch of row.batches">
+                          <tr
+                            *ngIf="isInactivateOpen(row, batch)"
+                            class="inactivate-row"
+                          >
+                            <td [attr.colspan]="canViewPrice ? 6 : 5">
+                              <div class="inactivate-form">
+                                <mat-form-field class="inactivate-reason">
+                                  <mat-label
+                                    >Reason for making batch
+                                    {{ batch.batchNo }} inactive</mat-label
+                                  >
+                                  <input
+                                    matInput
+                                    name="inactivateReason"
+                                    maxlength="500"
+                                    autocomplete="off"
+                                    required
+                                    [(ngModel)]="inactivateReason"
+                                  />
+                                </mat-form-field>
+                                <button
+                                  type="button"
+                                  mat-raised-button
+                                  color="warn"
+                                  [disabled]="inactivating || !inactivateReason.trim()"
+                                  (click)="inactivateBatch()"
+                                >
+                                  Make inactive
+                                </button>
+                                <button
+                                  type="button"
+                                  mat-button
+                                  [disabled]="inactivating"
+                                  (click)="closeInactivate()"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        </ng-container>
                       </tbody>
                     </table>
                   </td>
@@ -683,6 +737,108 @@
         <p class="hint-text spaced">
           Only unexpired batches with stock are counted. Batches are listed in
           issue order (FEFO, FIFO or LIFO, as set for the item category).
+          <ng-container *ngIf="isNational">
+            <strong>Mark inactive</strong> shows only on batches of your store
+            that were never transferred to another store.
+          </ng-container>
+        </p>
+      </section>
+
+      <section class="stock-panel" *ngIf="isNational">
+        <div class="panel-header">
+          <h5 class="panel-title">
+            Inactive stock
+            <span class="count" *ngIf="!inactiveLoading"
+              >({{ inactiveStock.length }})</span
+            >
+          </h5>
+          <mat-button-toggle-group
+            name="inactiveStatus"
+            aria-label="Inactive stock status"
+            [value]="inactiveStatus"
+            (change)="setInactiveStatus($event.value)"
+          >
+            <mat-button-toggle
+              *ngFor="let option of inactiveStatuses"
+              [value]="option"
+              >{{ option === "Active" ? "Made active again" : option }}</mat-button-toggle
+            >
+          </mat-button-toggle-group>
+        </div>
+
+        <p class="empty-state" *ngIf="inactiveLoading">Loading…</p>
+        <p class="empty-state" *ngIf="!inactiveLoading && inactiveLoadFailed">
+          Inactive stock could not be loaded.
+        </p>
+        <p
+          class="empty-state"
+          *ngIf="!inactiveLoading && !inactiveLoadFailed && !inactiveStock.length"
+        >
+          No stock found.
+        </p>
+
+        <div
+          class="table-responsive"
+          *ngIf="!inactiveLoading && inactiveStock.length"
+        >
+          <table class="table table-striped register-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Batch</th>
+                <th>Expiry</th>
+                <th class="text-end">Quantity</th>
+                <th>Reason</th>
+                <th>Made Inactive</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of inactiveStock; trackBy: trackInactive">
+                <td>
+                  {{ row.itemName }}
+                  <span class="hint-text" *ngIf="row.itemClass">
+                    · {{ row.itemClass }}</span
+                  >
+                </td>
+                <td>{{ row.batchNo || "–" }}</td>
+                <td>{{ formatApiDate(row.expiryDate) }}</td>
+                <td class="text-end">{{ formatQuantity(row.quantity) }}</td>
+                <td>{{ row.reason }}</td>
+                <td>
+                  {{ row.inactiveBy || "–" }}
+                  <div class="hint-text">{{ row.inactiveDate }}</div>
+                </td>
+                <td>
+                  <span
+                    class="status-badge"
+                    [class.status-pending]="row.status === 'Inactive'"
+                    >{{ row.status === "Active" ? "Active again" : "Inactive" }}</span
+                  >
+                  <div class="hint-text" *ngIf="row.status === 'Active'">
+                    {{ row.activatedBy }} · {{ row.activatedDate }}
+                  </div>
+                </td>
+                <td class="text-end">
+                  <button
+                    type="button"
+                    mat-stroked-button
+                    color="primary"
+                    *ngIf="row.status === 'Inactive'"
+                    [disabled]="activatingID === row.inactiveID"
+                    (click)="activateBatch(row)"
+                  >
+                    Make active
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="hint-text spaced">
+          Inactive stock is not counted as available and cannot be transferred
+          or issued. <strong>Make active</strong> puts it back into your store.
         </p>
       </section>
 
