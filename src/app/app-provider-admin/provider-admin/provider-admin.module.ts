@@ -69,6 +69,6 @@ import { AshaIncentiveComponent } from './incentive/asha-incentive/asha-incentiv
     CoreModule,
   ],
   providers: [StockMovementService],
-  exports: [ProviderAdminComponent],
+  exports: [ProviderAdminComponent, InventoryReportsComponent],
 })
 export class ProviderAdminModule {}

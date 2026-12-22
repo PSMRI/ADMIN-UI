@@ -16,6 +16,7 @@ import { ActivitiesModule } from './super-admin/Activities/activities.module';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { ConfigurationsModule } from './super-admin/configurations/congigurations.module';
 import { CoreModule } from 'src/app/core/core.module';
+import { ProviderAdminModule } from '../provider-admin/provider-admin.module';
 
 @NgModule({
   declarations: [SuperAdminComponent],
@@ -38,6 +39,7 @@ import { CoreModule } from 'src/app/core/core.module';
     MatButtonModule,
     MatDatepickerModule,
     CoreModule,
+    ProviderAdminModule,
   ],
   exports: [SuperAdminComponent],
 })

@@ -20,7 +20,7 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { Component, OnInit } from '@angular/core';
+import { Component, Input, OnInit } from '@angular/core';
 import { PageEvent } from '@angular/material/paginator';
 import { Observable } from 'rxjs';
 import { ConfirmationDialogsService } from 'src/app/core/services/dialog/confirmation.service';
@@ -102,6 +102,9 @@ export const INVENTORY_REPORTS: ReportDef[] = [
 
 const COUNTRY_ID_INDIA = 1;
 
+/** Reports the Super Admin login sees (STOP-706): it has no store, so only the user-level reports. */
+export const SUPER_ADMIN_REPORTS = ['userList', 'bulkUploadLog'];
+
 @Component({
   selector: 'app-inventory-reports',
   templateUrl: './inventory-reports.component.html',
@@ -111,8 +114,10 @@ const COUNTRY_ID_INDIA = 1;
   ],
 })
 export class InventoryReportsComponent extends InventoryContextBase implements OnInit {
-  readonly reports = INVENTORY_REPORTS;
-  readonly groups = ['Stock', 'Registers', 'Assets', 'Users'];
+  /** Super Admin login: no Serviceline / State step, only SUPER_ADMIN_REPORTS. */
+  @Input() superAdmin = false;
+  reports: ReportDef[] = INVENTORY_REPORTS;
+  groups: string[] = ['Stock', 'Registers', 'Assets', 'Users'];
   readonly itemClasses = ['Consumables', 'Medicines'];
   readonly levels = ['State', 'District', 'Block/TU'];
   readonly pageSizes = [25, 50, 100, 500];
@@ -142,6 +147,15 @@ export class InventoryReportsComponent extends InventoryContextBase implements O
   }
 
   ngOnInit(): void {
+    if (this.superAdmin) {
+      this.reports = INVENTORY_REPORTS.filter((r) => SUPER_ADMIN_REPORTS.includes(r.id));
+      this.groups = ['Users'];
+      this.reportId = 'userList';
+      this.resetFilters();
+      // the Super Admin has no store mapping: the API gives it an all-stores context
+      this.loadContext(null);
+      return;
+    }
     this.loadServiceLines();
     this.resetFilters();
   }
