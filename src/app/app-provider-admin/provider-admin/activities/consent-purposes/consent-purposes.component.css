@@ -468,3 +468,27 @@
 .consent-purposes-limit {
   color: var(--cp-muted);
 }
+
+.consent-purposes-translation {
+  display: grid;
+  grid-template-columns: 140px 1fr 1.5fr;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid #eeeeee;
+}
+
+.consent-purposes-translation:last-child {
+  border-bottom: 0;
+}
+
+.consent-purposes-translation .consent-purposes-error {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .consent-purposes-translation {
+    grid-template-columns: 1fr;
+  }
+}

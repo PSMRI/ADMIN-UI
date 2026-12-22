@@ -36,10 +36,6 @@
   width: 100%;
 }
 
-.consent-message-sections {
-  margin: 8px 0 16px;
-}
-
 .consent-message-preview-card {
   padding: 12px 16px;
   border: 1px solid #e0e0e0;
@@ -79,6 +75,32 @@
   margin: 0 0 4px;
   font-size: 15px;
   font-weight: 500;
+}
+
+.consent-message-subhead {
+  margin: 12px 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #37474f;
+}
+
+.consent-message-notice-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+
+@media (max-width: 700px) {
+  .consent-message-notice-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Recorders sit at the right of their box, not across its full width. */
+.consent-message-group app-consent-message-audio {
+  display: block;
+  width: min(100%, 520px);
+  margin: 0 0 12px auto;
 }
 
 .consent-message-grievance-fields {
@@ -165,4 +187,159 @@
 .consent-message-preview-card dt {
   font-weight: 700;
   color: #1f2937;
+}
+
+.consent-message-warning {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background-color: #fff8e1;
+  color: #8d6e00;
+}
+
+.consent-message-langs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.consent-message-langs-head h5 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.consent-message-langs-head .consent-message-hint {
+  margin: 0;
+}
+
+.consent-message-langs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+.consent-message-lang {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  background-color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.consent-message-lang:hover:not(:disabled) {
+  border-color: #90caf9;
+}
+
+.consent-message-lang:focus-visible {
+  outline: 2px solid #1976d2;
+  outline-offset: 1px;
+}
+
+.consent-message-lang-active {
+  border-color: #1976d2;
+  background-color: #e3f2fd;
+}
+
+.consent-message-lang-name {
+  font-weight: 500;
+  color: #212121;
+}
+
+.consent-message-lang-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.consent-message-lang-status mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+.consent-message-tone-done {
+  color: #2e7d32;
+}
+
+.consent-message-tone-warn {
+  color: #b26a00;
+}
+
+.consent-message-tone-todo {
+  color: #757575;
+}
+
+
+
+/* Translated text, read-only, for the admin to read aloud. */
+.consent-message-read p,
+p.consent-message-read {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #212121;
+}
+
+.consent-message-read-fields {
+  margin: 0 0 8px;
+}
+
+.consent-message-read-fields dt {
+  font-weight: 700;
+  font-size: 13px;
+  color: #37474f;
+}
+
+.consent-message-read-fields dd {
+  margin: 2px 0 10px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Another language: the English text above each field, as a reference to enter it from. */
+.consent-message-english {
+  margin: 0 0 4px;
+  padding: 6px 10px;
+  border-left: 3px solid #90caf9;
+  background-color: #f5f9fd;
+  color: #424242;
+  white-space: pre-line;
+}
+
+.consent-message-english-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #616161;
+  text-transform: uppercase;
+}
+
+.consent-message-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background-color: #f5f5f5;
+}
+
+.consent-message-field {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Notice fields grow with their text, so everything entered stays visible. */
+.consent-message textarea[cdkTextareaAutosize] {
+  resize: none;
+  overflow: hidden;
 }

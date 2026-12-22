@@ -1,0 +1,73 @@
+<div class="consent-languages">
+  <p class="consent-languages-intro">
+    Choose the languages field staff can show and play the consent message in.
+    The field app lists only these. English and Hindi are always included.
+  </p>
+
+  <div class="consent-languages-toolbar">
+    <mat-form-field class="consent-languages-search">
+      <mat-label>Search languages</mat-label>
+      <input
+        matInput
+        name="consent-languages-search"
+        [(ngModel)]="searchTerm"
+        autocomplete="off"
+      />
+      <mat-icon matSuffix>search</mat-icon>
+    </mat-form-field>
+    <span class="consent-languages-count" aria-live="polite"
+      >{{ selected.length }} of {{ options.length }} selected</span
+    >
+    <span class="consent-languages-spacer"></span>
+    <button
+      mat-button
+      type="button"
+      class="consent-languages-all"
+      [disabled]="allSelected"
+      (click)="selectAll()"
+    >
+      Select all
+    </button>
+    <button
+      mat-button
+      type="button"
+      class="consent-languages-clear"
+      [disabled]="onlyMandatory"
+      (click)="clearOptional()"
+    >
+      Keep only English and Hindi
+    </button>
+  </div>
+
+  <div class="consent-languages-grid" role="group" aria-label="Consent languages">
+    <mat-checkbox
+      *ngFor="let l of visible"
+      color="primary"
+      class="consent-languages-option"
+      [class.consent-languages-option-on]="isSelected(l.code)"
+      [checked]="isSelected(l.code)"
+      [disabled]="l.mandatory"
+      (change)="toggle(l, $event.checked)"
+    >
+      <span class="consent-languages-name">{{ l.name }}</span>
+      <span
+        class="consent-languages-native"
+        *ngIf="l.nativeName && l.nativeName !== l.name"
+        [attr.lang]="l.code"
+        >{{ l.nativeName }}</span
+      >
+      <span class="consent-languages-required" *ngIf="l.mandatory"
+        >Required</span
+      >
+    </mat-checkbox>
+  </div>
+  <p class="consent-languages-hint" *ngIf="visible.length === 0">
+    No language matches "{{ searchTerm }}".
+  </p>
+
+  <p class="consent-languages-hint consent-languages-next">
+    After you save, write the English message in the Consent message tab, then
+    enter and record each of these languages there. Field staff see a language
+    only once a message in it is published.
+  </p>
+</div>

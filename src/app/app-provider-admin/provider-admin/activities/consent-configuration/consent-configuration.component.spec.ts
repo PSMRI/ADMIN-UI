@@ -33,9 +33,12 @@ import {
   ProjectConsentConfig,
 } from '../services/consent-configuration.service';
 import { ProjectMasterService } from '../services/project-master-service.service';
+import { ConsentMessageAudioComponent } from '../consent-message-audio/consent-message-audio.component';
 import { ConsentMessageComponent } from '../consent-message/consent-message.component';
 import { LegacyConsentUploadComponent } from '../legacy-consent-upload/legacy-consent-upload.component';
 import { ConsentPurposesComponent } from '../consent-purposes/consent-purposes.component';
+import { ConsentLanguagesComponent } from '../consent-languages/consent-languages.component';
+import { ConsentNoticeService } from '../services/consent-notice.service';
 import { ConsentPurposeService } from '../services/consent-purpose.service';
 import { ConsentConfigurationComponent } from './consent-configuration.component';
 
@@ -136,6 +139,7 @@ describe('ConsentConfigurationComponent', () => {
   let dialogs: jasmine.SpyObj<ConfirmationDialogsService>;
   let session: jasmine.SpyObj<SessionStorageService>;
   let purposeService: jasmine.SpyObj<ConsentPurposeService>;
+  let noticeService: jasmine.SpyObj<ConsentNoticeService>;
 
   function el(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -178,6 +182,14 @@ describe('ConsentConfigurationComponent', () => {
     purposeService = jasmine.createSpyObj('ConsentPurposeService', [
       'getPurposes',
     ]);
+    noticeService = jasmine.createSpyObj('ConsentNoticeService', [
+      'getLanguages',
+      'getMessages',
+      'getMessage',
+      'saveLanguage',
+    ]);
+    noticeService.getLanguages.and.returnValue(of({ statusCode: 200, data: [] }));
+    noticeService.getMessages.and.returnValue(of({ statusCode: 200, data: null }));
     purposeService.getPurposes.and.returnValue(
       of({ statusCode: 200, data: [] }),
     );
@@ -205,8 +217,10 @@ describe('ConsentConfigurationComponent', () => {
       declarations: [
         ConsentConfigurationComponent,
         ConsentMessageComponent,
+        ConsentMessageAudioComponent,
         LegacyConsentUploadComponent,
         ConsentPurposesComponent,
+        ConsentLanguagesComponent,
       ],
       imports: [MaterialModule, FormsModule, NoopAnimationsModule],
       providers: [
@@ -215,6 +229,7 @@ describe('ConsentConfigurationComponent', () => {
         { provide: ConfirmationDialogsService, useValue: dialogs },
         { provide: SessionStorageService, useValue: session },
         { provide: ConsentPurposeService, useValue: purposeService },
+        { provide: ConsentNoticeService, useValue: noticeService },
       ],
     });
   });
@@ -490,6 +505,7 @@ describe('ConsentConfigurationComponent', () => {
       ).map((l) => (l.textContent || '').trim());
       expect(labels).toEqual([
         'Consent modes',
+        'Languages',
         'Consent message',
         'Consent purposes',
       ]);
@@ -754,20 +770,101 @@ describe('ConsentConfigurationComponent', () => {
       { purposeCode: 'P-REG', shown: true, rank: 1, isMandatory: true },
       { purposeCode: 'P-RES', shown: true, rank: 2, isMandatory: false },
     ]);
-    expect(body.registration.languages).toEqual(['en']);
+    expect(body.registration.languages).toEqual(['en', 'hi']);
     expect(body.registration.guardian).toEqual({
       enabled: true,
       ageThreshold: 18,
     });
   });
 
-  it('keeps empty purposes and languages the server sent', () => {
+  it('keeps empty purposes and always saves English and Hindi', () => {
     create();
     open(unconfigured(), projectB);
     component.setDefault('SELF_READ');
     const registration = component.buildRegistration();
     expect(registration.purposes).toEqual([]);
-    expect(registration.languages).toEqual([]);
+    expect(registration.languages).toEqual(['en', 'hi']);
+  });
+
+  describe('project languages', () => {
+    it('loads the saved languages with English and Hindi added', () => {
+      create();
+      open({
+        ...configured(),
+        registration: { ...configured().registration, languages: ['kn'] },
+      });
+      expect(component.languages).toEqual(['en', 'hi', 'kn']);
+      expect(component.message?.languages).toEqual(['en', 'hi', 'kn']);
+      expect(component.dirty).toBeFalse();
+    });
+
+    it('saves the languages chosen in the Languages tab', () => {
+      create();
+      open(configured());
+      component.onLanguagesChange(['ta', 'kn']);
+      expect(component.dirty).toBeTrue();
+      expect(component.languages).toEqual(['en', 'hi', 'kn', 'ta']);
+      expect(component.buildRegistration().languages).toEqual([
+        'en',
+        'hi',
+        'kn',
+        'ta',
+      ]);
+    });
+
+    it('puts the saved languages back on reset', () => {
+      create();
+      open(configured());
+      component.onLanguagesChange(['ta']);
+      component.reset();
+      expect(component.languages).toEqual(['en', 'hi']);
+      expect(component.dirty).toBeFalse();
+    });
+
+    it('offers the languages masters sends, and gives the project languages to the other tabs', () => {
+      configService.getMasters.and.returnValue(
+        of({
+          statusCode: 200,
+          data: {
+            ...masters(),
+            languages: [
+              { languageCode: 'en', languageName: 'English', nativeName: 'English', hasNotice: true, mandatory: true },
+              { languageCode: 'hi', languageName: 'Hindi', nativeName: 'हिन्दी', hasNotice: true, mandatory: true },
+              { languageCode: 'kok', languageName: 'Konkani', nativeName: 'कोंकणी', hasNotice: false, mandatory: false },
+            ],
+          },
+        }),
+      );
+      create();
+      open({
+        ...configured(),
+        registration: { ...configured().registration, languages: ['kok'] },
+      });
+      expect(component.languageOptions.map((l) => l.code)).toEqual(['en', 'hi', 'kok']);
+      expect(component.languageOptions[2]).toEqual({
+        code: 'kok',
+        name: 'Konkani',
+        nativeName: 'कोंकणी',
+        mandatory: false,
+      });
+      expect(component.languageNames(component.loaded!)).toBe('English, Hindi, Konkani');
+      expect(component.purposes?.languages).toEqual(['en', 'hi', 'kok']);
+    });
+
+    it('lists the languages of each mapping in the table', () => {
+      create();
+      const mapping = {
+        ...configured(),
+        registration: { ...configured().registration, languages: ['kn', 'en'] },
+      };
+      expect(component.languageNames(mapping)).toBe('English, Hindi, Kannada');
+      expect(
+        component.languageNames({
+          ...mapping,
+          registration: { ...mapping.registration, enabled: false },
+        }),
+      ).toBe('-');
+    });
   });
 
   it('cannot save, reset or reload before a project is loaded', () => {

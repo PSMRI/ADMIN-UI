@@ -542,6 +542,15 @@ export const environment = {
   saveConsentPurposes: `${adminBaseUrl}consentPurpose/savePurposes`,
   updateConsentPurpose: `${adminBaseUrl}consentPurpose/updatePurpose`,
   activateConsentPurpose: `${adminBaseUrl}consentPurpose/activatePurpose`,
+  getConsentPurposeTranslations: `${adminBaseUrl}consentPurpose/getTranslations`,
+  saveConsentPurposeTranslations: `${adminBaseUrl}consentPurpose/saveTranslations`,
+  getConsentNoticeLanguages: `${adminBaseUrl}consentNotice/getLanguages`,
+  getConsentNoticeMessages: `${adminBaseUrl}consentNotice/getMessages`,
+  getConsentNoticeMessage: `${adminBaseUrl}consentNotice/getMessage`,
+  saveConsentNoticeLanguage: `${adminBaseUrl}consentNotice/saveLanguage`,
+  // Where Consent-API serves notice recordings (its NOTICE_AUDIO_BASE_URL); Admin-UI plays saved
+  // recordings from it. Empty: recordings are listed by name only.
+  consentNoticeAudioBaseUrl: '',
   getBenIdForhealthID: `${fhirBaseUrl}healthID/getBenIdForhealthID`,
 
   //ABDM Facility
