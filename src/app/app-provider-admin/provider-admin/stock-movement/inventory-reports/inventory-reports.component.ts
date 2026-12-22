@@ -183,7 +183,7 @@ export class InventoryReportsComponent extends InventoryContextBase implements O
       monthsAhead: 3,
       days: this.reportId === 'warrantyExpiry' ? 30 : null,
     };
-    if (this.reportId === 'stockLedger' || this.reportId === 'bulkUploadLog' || this.reportId === 'dailyOpeningClosing') {
+    if (this.reportId === 'stockLedger' || this.reportId === 'dailyOpeningClosing') {
       this.f['fromDate'] = this.day(new Date(now.getFullYear(), now.getMonth(), 1));
     }
   }

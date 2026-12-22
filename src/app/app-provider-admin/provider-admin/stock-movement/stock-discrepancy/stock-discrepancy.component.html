@@ -53,9 +53,9 @@
       </div>
       <div class="row filter-row">
         <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
-          <mat-form-field [style.width]="'100%'">
+          <mat-form-field floatLabel="always" [style.width]="'100%'">
             <mat-label>Status</mat-label>
-            <mat-select name="status" [(ngModel)]="status" (ngModelChange)="load()">
+            <mat-select name="status" [(ngModel)]="status" (ngModelChange)="load()" placeholder="All">
               <mat-option [value]="null">All</mat-option>
               <mat-option *ngFor="let s of statuses" [value]="s">{{ s }}</mat-option>
             </mat-select>

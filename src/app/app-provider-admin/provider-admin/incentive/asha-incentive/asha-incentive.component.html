@@ -13,18 +13,18 @@
     <h5 class="panel-title">Filters</h5>
     <div class="row">
       <div class="col-xs-12 col-sm-6 col-md-2">
-        <mat-form-field [style.width]="'100%'">
+        <mat-form-field floatLabel="always" [style.width]="'100%'">
           <mat-label>State</mat-label>
-          <mat-select name="stateId" [(ngModel)]="stateId">
+          <mat-select name="stateId" [(ngModel)]="stateId" placeholder="All">
             <mat-option [value]="null">All</mat-option>
             <mat-option *ngFor="let s of options.states" [value]="s.stateId">{{ s.stateName }}</mat-option>
           </mat-select>
         </mat-form-field>
       </div>
       <div class="col-xs-12 col-sm-6 col-md-2">
-        <mat-form-field [style.width]="'100%'">
+        <mat-form-field floatLabel="always" [style.width]="'100%'">
           <mat-label>Approval Status</mat-label>
-          <mat-select name="approvalStatus" [(ngModel)]="approvalStatus">
+          <mat-select name="approvalStatus" [(ngModel)]="approvalStatus" placeholder="All">
             <mat-option [value]="null">All</mat-option>
             <mat-option *ngFor="let s of options.approvalStatuses" [value]="s.code">{{ s.label }}</mat-option>
           </mat-select>
@@ -253,18 +253,18 @@
       <section class="stock-panel tab-panel">
         <div class="row">
           <div class="col-xs-12 col-sm-6 col-md-3">
-            <mat-form-field [style.width]="'100%'">
+            <mat-form-field floatLabel="always" [style.width]="'100%'">
               <mat-label>State</mat-label>
-              <mat-select name="masterStateCode" [(ngModel)]="masterStateCode">
+              <mat-select name="masterStateCode" [(ngModel)]="masterStateCode" placeholder="All">
                 <mat-option [value]="null">All</mat-option>
                 <mat-option *ngFor="let s of options.states" [value]="s.stateId">{{ s.stateName }}</mat-option>
               </mat-select>
             </mat-form-field>
           </div>
           <div class="col-xs-12 col-sm-6 col-md-3">
-            <mat-form-field [style.width]="'100%'">
+            <mat-form-field floatLabel="always" [style.width]="'100%'">
               <mat-label>Group</mat-label>
-              <mat-select name="masterGroup" [(ngModel)]="masterGroup">
+              <mat-select name="masterGroup" [(ngModel)]="masterGroup" placeholder="All">
                 <mat-option [value]="null">All</mat-option>
                 <mat-option *ngFor="let g of options.groups" [value]="g">{{ g }}</mat-option>
               </mat-select>
