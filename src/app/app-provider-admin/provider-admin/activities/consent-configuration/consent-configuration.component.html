@@ -59,6 +59,13 @@
           </td>
         </ng-container>
 
+        <ng-container matColumnDef="languages">
+          <th mat-header-cell *matHeaderCellDef>Languages</th>
+          <td mat-cell *matCellDef="let element">
+            {{ languageNames(element) }}
+          </td>
+        </ng-container>
+
         <ng-container matColumnDef="version">
           <th mat-header-cell *matHeaderCellDef>Version</th>
           <td mat-cell *matCellDef="let element">{{ element.version }}</td>
@@ -263,9 +270,17 @@
           </ng-container>
         </div>
       </mat-tab>
+      <mat-tab label="Languages">
+        <app-consent-languages
+          [languageOptions]="languageOptions"
+          [selected]="languages"
+          (selectedChange)="onLanguagesChange($event)"
+        ></app-consent-languages>
+      </mat-tab>
       <mat-tab label="Consent message">
         <app-consent-message
           [projectId]="loaded.projectId"
+          [languages]="languages"
           [serviceProviderId]="serviceProviderId"
           [userName]="userName"
         ></app-consent-message>
@@ -273,6 +288,7 @@
       <mat-tab label="Consent purposes">
         <app-consent-purposes
           [userName]="userName"
+          [languages]="languages"
           [projectId]="loaded.projectId"
         ></app-consent-purposes>
       </mat-tab>

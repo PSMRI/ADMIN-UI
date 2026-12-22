@@ -35,7 +35,13 @@ import {
   ConsentPurpose,
   ConsentPurposeService,
   PurposeFields,
+  PurposeTranslation,
 } from '../services/consent-purpose.service';
+import {
+  languageName,
+  SOURCE_LANGUAGE_CODE,
+  withMandatoryLanguages,
+} from '../services/consent-languages';
 
 /** The server saves at most this many purposes in one call. */
 export const MAX_PURPOSE_ROWS = 100;
@@ -43,6 +49,29 @@ export const CODE_PATTERN = /^[A-Za-z0-9_.:-]{1,20}$/;
 export const NAME_MAX_LENGTH = 200;
 export const LEGAL_BASIS_MAX_LENGTH = 100;
 export const GENERIC_ERROR = 'Something went wrong. Please try again.';
+
+/** One language's name and description of a purpose, as the form holds it. */
+export interface TranslationRow {
+  languageCode: string;
+  languageName: string;
+  name: string;
+  description: string;
+  /** As last saved, to tell what changed. */
+  savedName: string;
+  savedDescription: string;
+}
+
+/** Why a translation row cannot be saved, or null. */
+export function translationError(row: TranslationRow): string | null {
+  const name = trim(row.name);
+  if (!name && trim(row.description)) {
+    return 'Enter the name too';
+  }
+  if (!name && trim(row.savedName)) {
+    return 'A saved name cannot be cleared; enter a name';
+  }
+  return name.length > NAME_MAX_LENGTH ? `At most ${NAME_MAX_LENGTH} characters` : null;
+}
 
 /** One purpose as the form holds it: text as typed, yes/no unanswered as null. */
 export interface PurposeForm {
@@ -184,8 +213,10 @@ export class ConsentPurposesComponent implements OnInit, OnChanges {
   @Input() userName = '';
   /** The open project: the list shows its purposes and saves map to it. */
   @Input() projectId: number | null = null;
+  /** The project's languages: purpose names are entered for each of them except English. */
+  @Input() languages: string[] = [];
 
-  view: 'list' | 'add' | 'edit' = 'list';
+  view: 'list' | 'add' | 'edit' | 'translations' = 'list';
   readonly maxRows = MAX_PURPOSE_ROWS;
 
   purposes: ConsentPurpose[] = [];
@@ -210,6 +241,12 @@ export class ConsentPurposesComponent implements OnInit, OnChanges {
   editForm: PurposeForm | null = null;
   submitted = false;
   saving = false;
+
+  /** The purpose whose names per language are open, and one row per project language. */
+  translating: ConsentPurpose | null = null;
+  translationRows: TranslationRow[] = [];
+  translationsLoading = false;
+  translationsFailed = false;
 
   @ViewChild(MatPaginator) set paginator(paginator: MatPaginator) {
     this.dataSource.paginator = paginator;
@@ -289,6 +326,9 @@ export class ConsentPurposesComponent implements OnInit, OnChanges {
   get dirty(): boolean {
     if (this.view === 'add') {
       return this.rows.some(hasInput);
+    }
+    if (this.view === 'translations') {
+      return this.translationChanged.length > 0;
     }
     return this.view === 'edit' && this.editChanged;
   }
@@ -449,7 +489,121 @@ export class ConsentPurposesComponent implements OnInit, OnChanges {
     this.rows = [];
     this.editing = null;
     this.editForm = null;
+    this.translating = null;
+    this.translationRows = [];
     this.submitted = false;
+  }
+
+  // ---- Names in each language ----
+
+  /** The project's languages other than English, where purpose names are entered. */
+  get translationLanguages(): string[] {
+    return withMandatoryLanguages(this.languages).filter((c) => c !== SOURCE_LANGUAGE_CODE);
+  }
+
+  startTranslations(p: ConsentPurpose) {
+    this.translating = p;
+    this.submitted = false;
+    this.view = 'translations';
+    this.loadTranslations();
+  }
+
+  loadTranslations() {
+    const purpose = this.translating;
+    if (!purpose) {
+      return;
+    }
+    this.translationsLoading = true;
+    this.translationsFailed = false;
+    this.translationRows = [];
+    this.purposeService.getTranslations(purpose.purposeCode).subscribe(
+      (res: any) => {
+        this.translationsLoading = false;
+        this.translationsFailed = !this.handle(res, (data) =>
+          this.fillTranslations(data || []),
+        );
+      },
+      () => {
+        this.translationsLoading = false;
+        this.translationsFailed = true;
+      },
+    );
+  }
+
+  /** One row per project language, filled with what is saved; saved languages the project no longer uses are kept. */
+  private fillTranslations(saved: PurposeTranslation[]) {
+    const codes = [
+      ...this.translationLanguages,
+      ...saved.map((t) => t.languageCode).filter(
+        (c) => c !== SOURCE_LANGUAGE_CODE && !this.translationLanguages.includes(c),
+      ),
+    ];
+    this.translationRows = codes.map((code) => {
+      const t = saved.find((s) => s.languageCode === code);
+      return {
+        languageCode: code,
+        languageName: languageName(code),
+        name: t?.name || '',
+        description: t?.description || '',
+        savedName: t?.name || '',
+        savedDescription: t?.description || '',
+      };
+    });
+  }
+
+  translationErrorOf(row: TranslationRow): string | null {
+    return translationError(row);
+  }
+
+  /** Rows whose name or description changed. */
+  get translationChanged(): TranslationRow[] {
+    return this.translationRows.filter(
+      (r) => r.name !== r.savedName || r.description !== r.savedDescription,
+    );
+  }
+
+  get canSaveTranslations(): boolean {
+    return (
+      !this.saving &&
+      this.translationChanged.length > 0 &&
+      this.translationRows.every((r) => !translationError(r))
+    );
+  }
+
+  /** Saves the changed languages; languages not sent stay as they are. */
+  saveTranslations() {
+    this.submitted = true;
+    const purpose = this.translating;
+    if (!purpose || !this.canSaveTranslations) {
+      return;
+    }
+    const translations = this.translationChanged
+      .filter((r) => trim(r.name))
+      .map((r) => {
+        const t: PurposeTranslation = { languageCode: r.languageCode, name: trim(r.name) };
+        const description = trim(r.description);
+        if (description) {
+          t.description = description;
+        }
+        return t;
+      });
+    if (translations.length === 0) {
+      return;
+    }
+    this.saving = true;
+    this.purposeService
+      .saveTranslations({ purposeCode: purpose.purposeCode, createdBy: this.userName, translations })
+      .subscribe(
+        (res: any) => {
+          this.saving = false;
+          this.handle(res, (data) => {
+            this.fillTranslations(data || []);
+            this.submitted = false;
+            this.confirmationService.alert('Purpose names saved', 'success');
+          });
+        },
+        () => (this.saving = false),
+      );
   }
 
   /** Back to the list, reloaded with the current filter. */

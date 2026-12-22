@@ -26,13 +26,24 @@ import { of, throwError } from 'rxjs';
 import { MaterialModule } from 'src/app/core/material.module';
 import { ConfirmationDialogsService } from 'src/app/core/services/dialog/confirmation.service';
 import {
+  ConsentMessageAudioComponent,
+  PendingAudio,
+} from '../consent-message-audio/consent-message-audio.component';
+import {
   ConsentConfigurationService,
   ConsentNoticeEntry,
 } from '../services/consent-configuration.service';
 import {
+  ConsentNoticeService,
+  LanguageFlags,
+  NoticeMessage,
+  NoticeMessagesStatus,
+} from '../services/consent-notice.service';
+import {
   ConsentMessageComponent,
   grievanceLine,
   isValidPhone,
+  listOf,
   PHONE_ERROR,
 } from './consent-message.component';
 
@@ -82,21 +93,86 @@ function drafted(): ConsentNoticeEntry {
   };
 }
 
+function flags(extra: Partial<LanguageFlags> = {}): LanguageFlags {
+  return {
+    hasMessage: true,
+    hasDeclaration: true,
+    hasGuardianMessage: false,
+    hasMessageAudio: false,
+    hasDeclarationAudio: false,
+    hasGuardianAudio: false,
+    machineTranslated: false,
+    ...extra,
+  };
+}
+
+function status(
+  languages: NoticeMessagesStatus['languages'] = [],
+  draft = true,
+): NoticeMessagesStatus {
+  return {
+    projectId: 12,
+    context: 'REGISTRATION',
+    draft: draft ? { noticeVersionId: '11', versionNo: 2 } : null,
+    published: { noticeVersionId: '9', versionNo: 1 },
+    languages,
+  };
+}
+
+function hiMessage(extra: Partial<NoticeMessage> = {}): NoticeMessage {
+  return {
+    projectId: 12,
+    context: 'REGISTRATION',
+    version: 'DRAFT',
+    noticeVersionId: '11',
+    versionNo: 2,
+    languageCode: 'hi',
+    languageName: 'Hindi',
+    body: 'हम आपकी सहमति चाहते हैं।',
+    declaration: 'मैं सहमत हूँ।',
+    audioRef: '11/hi-message-3f2a.mp3',
+    declarationAudioRef: null,
+    representativeDeclarationAudioRef: null,
+    machineTranslated: false,
+    ...extra,
+  };
+}
+
+function clip(size = 2048): PendingAudio {
+  return {
+    blob: new Blob(['x']),
+    fileName: 'hi-message.mp3',
+    contentType: 'audio/mpeg',
+    sizeBytes: size,
+    durationSeconds: 30,
+    source: 'UPLOAD',
+    url: 'blob:x',
+  };
+}
+
 describe('ConsentMessageComponent', () => {
   let fixture: ComponentFixture<ConsentMessageComponent>;
   let component: ConsentMessageComponent;
   let service: jasmine.SpyObj<ConsentConfigurationService>;
+  let notices: jasmine.SpyObj<ConsentNoticeService>;
   let dialogs: jasmine.SpyObj<ConfirmationDialogsService>;
 
-  function create(entries: ConsentNoticeEntry[] = [published()]) {
-    service.fetchNotices.and.returnValue(
-      of({ statusCode: 200, data: entries }),
+  function create(
+    entries: ConsentNoticeEntry[] = [published()],
+    grid: NoticeMessagesStatus | null = null,
+    languages: string[] = [],
+  ) {
+    service.fetchNotices.and.returnValue(of({ statusCode: 200, data: entries }));
+    const hasDraft = entries.some((e) => e.languageCode === 'en' && !!e.draft);
+    notices.getMessages.and.returnValue(
+      of({ statusCode: 200, data: grid || status([], hasDraft) }),
     );
     fixture = TestBed.createComponent(ConsentMessageComponent);
     component = fixture.componentInstance;
     component.serviceProviderId = 1;
     component.userName = 'padmin1';
     component.projectId = 12;
+    component.languages = languages;
     component.ngOnChanges({ projectId: {} as never });
     fixture.detectChanges();
   }
@@ -105,241 +181,593 @@ describe('ConsentMessageComponent', () => {
     return fixture.nativeElement;
   }
 
+  function open(code: string) {
+    component.selectLanguage(code);
+    fixture.detectChanges();
+  }
+
   beforeEach(() => {
     service = jasmine.createSpyObj('ConsentConfigurationService', [
       'fetchNotices',
       'saveNoticeDraft',
       'publishNotice',
     ]);
-    dialogs = jasmine.createSpyObj('ConfirmationDialogsService', [
-      'alert',
-      'confirm',
+    notices = jasmine.createSpyObj('ConsentNoticeService', [
+      'getLanguages',
+      'getMessages',
+      'getMessage',
+      'saveLanguage',
     ]);
+    notices.getLanguages.and.returnValue(
+      of({
+        statusCode: 200,
+        data: [
+          { languageCode: 'en', languageName: 'English', nativeName: 'English', textDirection: 'LTR', mandatory: true },
+          { languageCode: 'hi', languageName: 'Hindi', nativeName: 'हिन्दी', textDirection: 'LTR', mandatory: true },
+          { languageCode: 'ur', languageName: 'Urdu', nativeName: 'اردو', textDirection: 'RTL', mandatory: false },
+        ],
+      }),
+    );
+    notices.getMessage.and.returnValue(of({ statusCode: 200, data: hiMessage() }));
+    dialogs = jasmine.createSpyObj('ConfirmationDialogsService', ['alert', 'confirm']);
     TestBed.configureTestingModule({
-      declarations: [ConsentMessageComponent],
+      declarations: [ConsentMessageComponent, ConsentMessageAudioComponent],
       imports: [MaterialModule, FormsModule, NoopAnimationsModule],
       providers: [
         { provide: ConsentConfigurationService, useValue: service },
+        { provide: ConsentNoticeService, useValue: notices },
         { provide: ConfirmationDialogsService, useValue: dialogs },
       ],
     });
   });
 
-  it("loads the project's messages and shows the English published text", () => {
-    create();
-    expect(service.fetchNotices).toHaveBeenCalledWith(12, 1);
-    expect(component.languageCode).toBe('en');
-    expect(component.content.body).toBe(text.body);
-    expect(component.statusOf(component.current)).toBe('Published v1');
-    expect(component.fallbackNote).toBe('');
-    expect(el().textContent).toContain('Published v1');
+  describe('loading', () => {
+    it("loads the English messages, the status grid and the languages", () => {
+      create();
+      expect(service.fetchNotices).toHaveBeenCalledWith(12, 1);
+      expect(notices.getMessages).toHaveBeenCalledWith(12, 'REGISTRATION');
+      expect(notices.getLanguages).toHaveBeenCalled();
+      expect(component.languageCode).toBe('en');
+      expect(component.content.body).toBe(text.body);
+      expect(component.statusText(component.englishEntry)).toBe('Published v1');
+    });
+
+    it('prefers the saved English draft over the published text', () => {
+      create([drafted()]);
+      expect(component.content.body).toBe('New text');
+      expect(component.statusText(component.englishEntry)).toBe(
+        'Published v1, unpublished changes',
+      );
+    });
+
+    it('explains which message field staff see until one is published', () => {
+      create([]);
+      expect(component.statusText(component.englishEntry)).toBe('Not set');
+      expect(el().textContent).toContain('field staff see the central consent message');
+    });
+
+    it('shows a retry when the messages or the grid cannot be loaded', () => {
+      service.fetchNotices.and.returnValue(throwError(() => ({})));
+      fixture = TestBed.createComponent(ConsentMessageComponent);
+      component = fixture.componentInstance;
+      component.projectId = 12;
+      component.load();
+      fixture.detectChanges();
+      expect(component.loadFailed).toBeTrue();
+      expect(el().querySelector('.consent-message-retry')).not.toBeNull();
+      service.fetchNotices.and.returnValue(of({ statusCode: 5000 }));
+      component.load();
+      expect(component.loadFailed).toBeTrue();
+
+      create();
+      notices.getMessages.and.returnValue(throwError(() => ({})));
+      component.refreshStatus();
+      fixture.detectChanges();
+      expect(component.statusFailed).toBeTrue();
+      expect(el().querySelector('.consent-message-status-retry')).not.toBeNull();
+    });
+
+    it('loads the English draft for its recordings', () => {
+      create([drafted()]);
+      expect(notices.getMessage).toHaveBeenCalledWith(12, 'REGISTRATION', 'en', 'DRAFT');
+    });
+
+    it('does not ask for a draft that does not exist, and shows the published recordings', () => {
+      create([published()], status([], false));
+      expect(notices.getMessage).not.toHaveBeenCalledWith(12, 'REGISTRATION', 'en', 'DRAFT');
+      expect(notices.getMessage).toHaveBeenCalledWith(12, 'REGISTRATION', 'en', 'PUBLISHED');
+      expect(component.publishedRef('MESSAGE')).toBe('11/hi-message-3f2a.mp3');
+      expect(component.savedRef('MESSAGE')).toBeNull();
+      fixture.detectChanges();
+      const shown = el().querySelector('.consent-message-notice .cma-published')!;
+      expect(shown.textContent).toContain('Published');
+      expect(shown.textContent).toContain('hi-message-3f2a.mp3');
+    });
+
+    it('shows no published recordings once a draft exists', () => {
+      create([drafted()]);
+      expect(notices.getMessage).not.toHaveBeenCalledWith(12, 'REGISTRATION', 'en', 'PUBLISHED');
+      expect(component.publishedRef('MESSAGE')).toBeNull();
+    });
   });
 
-  it('prefers the saved draft over the published text', () => {
-    create([drafted()]);
-    expect(component.content.body).toBe('New text');
-    expect(component.statusOf(component.current)).toBe(
-      'Published v1, unpublished changes',
-    );
-    expect(component.canPublish).toBeTrue();
+  describe('language cards', () => {
+    it('has a card for each project language with where it stands', () => {
+      create(
+        [drafted()],
+        status([
+          { languageCode: 'hi', languageName: 'Hindi', draft: flags({ hasMessageAudio: true, hasDeclarationAudio: true }), published: null },
+          { languageCode: 'kn', languageName: 'Kannada', draft: null, published: flags() },
+          { languageCode: 'ta', languageName: 'Tamil', draft: flags({ hasDeclaration: false }), published: null },
+          { languageCode: 'te', languageName: 'Telugu', draft: flags(), published: null },
+        ]),
+        ['kn', 'ta', 'te', 'ml'],
+      );
+      const cards = el().querySelectorAll('.consent-message-lang');
+      expect(cards.length).toBe(6);
+      expect(component.languageStatus('en').label).toBe('Unpublished changes');
+      expect(component.languageStatus('hi').label).toBe('Saved, 2 recordings');
+      expect(component.languageStatus('kn').label).toBe('Not in this draft');
+      expect(component.languageStatus('ta').label).toBe('Incomplete');
+      expect(component.languageStatus('te').label).toBe('Saved, no audio');
+      expect(component.languageStatus('ml').label).toBe('Not added');
+      expect(component.audioSummary).toBe('Audio saved for 1 of 5 languages');
+      expect(component.versionLine).toBe('Draft v2 · Published v1');
+    });
+
+    it('labels English by its draft and published state', () => {
+      create([]);
+      expect(component.languageStatus('en').label).toBe('Not published');
+      create();
+      expect(component.languageStatus('en').label).toBe('Published');
+    });
+
+    it('works out English from its saved message when the server leaves it out', () => {
+      const entry = drafted();
+      entry.draft!.representativeDeclaration = 'Guardian agrees';
+      create([entry]);
+      expect(component.rowOf('en').draft).toEqual(
+        jasmine.objectContaining({ hasMessage: true, hasDeclaration: true, hasGuardianMessage: true }),
+      );
+    });
+
+    it('lists the languages missing from the draft or incomplete', () => {
+      create(
+        [drafted()],
+        status([
+          { languageCode: 'hi', languageName: 'Hindi', draft: flags({ machineTranslated: true }), published: null },
+          { languageCode: 'ta', languageName: 'Tamil', draft: flags({ hasDeclaration: false }), published: null },
+        ]),
+        ['kn', 'ta'],
+      );
+      expect(component.languagesNotInDraft).toEqual(['kn']);
+      expect(component.incompleteLanguages).toEqual(['ta']);
+      expect(component.languagesInDraft).toEqual(['en', 'hi', 'ta']);
+    });
+
+    it('opens a language from its card', () => {
+      create([drafted()]);
+      const cards = el().querySelectorAll<HTMLButtonElement>('.consent-message-lang');
+      cards[1].click();
+      expect(component.languageCode).toBe('hi');
+      expect(notices.getMessage).toHaveBeenCalledWith(12, 'REGISTRATION', 'hi', 'DRAFT');
+    });
   });
 
-  it('explains which message field staff see until one is published', () => {
-    create([]);
-    expect(component.statusOf(component.current)).toBe('Not set');
-    expect(component.content.body).toBe('');
-    expect(component.fallbackNote).toContain('central consent message');
+  describe('another language', () => {
+    beforeEach(() => {
+      create([drafted()], status([{ languageCode: 'hi', languageName: 'Hindi', draft: flags(), published: null }]));
+      open('hi');
+    });
+
+    it('lays out its boxes like English, with a recording in each', () => {
+      const notice = el().querySelector('.consent-message-notice')!;
+      const declarations = el().querySelector('.consent-message-declaration')!;
+      expect(notice.querySelectorAll('.consent-message-notice-fields textarea').length).toBe(component.details.length);
+      expect(notice.querySelectorAll('app-consent-message-audio').length).toBe(1);
+      expect(declarations.querySelectorAll('app-consent-message-audio').length).toBe(2);
+      expect(el().querySelector('.consent-message-save')!.textContent).toContain('Save Hindi');
+    });
+
+    it('shows its saved text in editable fields, with the English beside it', () => {
+      expect(component.isSource).toBeFalse();
+      expect(component.text.body).toBe('हम आपकी सहमति चाहते हैं।');
+      const body = el().querySelector('textarea[name="consent-language-body"]') as HTMLTextAreaElement;
+      expect(body.getAttribute('lang')).toBe('hi');
+      expect(body.getAttribute('dir')).toBe('ltr');
+      expect(el().querySelector('.consent-message-english')!.textContent).toContain('New text');
+      expect(component.savedRef('MESSAGE')).toBe('11/hi-message-3f2a.mp3');
+      expect(el().querySelectorAll('app-consent-message-audio').length).toBe(3);
+      expect(el().textContent).toContain('Save Hindi');
+      expect(el().querySelector('.consent-message-notice')?.getAttribute('lang')).toBe('hi');
+    });
+
+    it('saves the text and the recording changes in one call', () => {
+      component.text.body = 'नया संदेश';
+      component.onAudioChange('DECLARATION', clip());
+      component.onAudioChange('MESSAGE', 'REMOVE');
+      expect(component.unsaved).toBeTrue();
+      expect(component.canSave).toBeTrue();
+      const saved = hiMessage({ body: 'नया संदेश', audioRef: null, declarationAudioRef: '11/hi-declaration.mp3' });
+      notices.saveLanguage.and.returnValue(of({ statusCode: 200, data: saved }));
+      component.save();
+      const req = notices.saveLanguage.calls.mostRecent().args[0];
+      expect(req).toEqual(
+        jasmine.objectContaining({ projectId: 12, context: 'REGISTRATION', languageCode: 'hi', createdBy: 'padmin1' }),
+      );
+      expect(req.text!.body).toBe('नया संदेश');
+      expect(req.text!.declaration).toBe('मैं सहमत हूँ।');
+      expect(req.audio!.DECLARATION!.fileName).toBe('hi-message.mp3');
+      expect(req.removeAudio).toEqual(['MESSAGE']);
+      expect(component.unsaved).toBeFalse();
+      expect(component.savedRef('DECLARATION')).toBe('11/hi-declaration.mp3');
+      expect(dialogs.alert).toHaveBeenCalledWith('Hindi saved in the draft', 'success');
+      expect(notices.getMessages).toHaveBeenCalledTimes(2);
+    });
+
+    it('needs the message; the declaration can come later', () => {
+      component.text.body = ' ';
+      component.text.declaration = '';
+      fixture.detectChanges();
+      expect(component.textErrors.body).toContain('Enter the consent message in Hindi');
+      expect(component.canSave).toBeFalse();
+      component.text.body = 'हम आपकी सहमति चाहते हैं।';
+      component.onAudioChange('MESSAGE', clip());
+      fixture.detectChanges();
+      expect(component.textErrors.declaration).toBeUndefined();
+      expect(component.canSave).toBeTrue();
+      expect(el().querySelector('.consent-message-no-declaration')!.textContent).toContain(
+        'add the patient declaration before publishing',
+      );
+      expect(component.audioBlockedReason('MESSAGE')).toBeNull();
+      expect(component.audioBlockedReason('DECLARATION')).toBe(
+        'Enter the patient declaration before adding its recording.',
+      );
+      notices.saveLanguage.and.returnValue(of({ statusCode: 200, data: hiMessage({ declaration: '' }) }));
+      component.save();
+      const req = notices.saveLanguage.calls.mostRecent().args[0];
+      expect(req.text!.declaration).toBe('');
+      expect(req.audio!.MESSAGE).toBeDefined();
+    });
+
+    it('needs a guardian message when the English draft has one', () => {
+      component.englishEntry!.draft!.representativeDeclaration = 'Guardian agrees';
+      component.text.body = 'x';
+      expect(component.guardianRequired).toBeTrue();
+      expect(component.textErrors.representativeDeclaration).toContain('guardian message');
+      component.text.representativeDeclaration = 'अभिभावक सहमत';
+      expect(component.canSave).toBeTrue();
+    });
+
+    it('limits the length of each field', () => {
+      component.text.body = 'x'.repeat(20001);
+      component.text.helplineScript = 'x'.repeat(4001);
+      expect(component.textErrors.body).toContain('20000');
+      expect(component.textErrors.helplineScript).toContain('4000');
+    });
+
+    it('allows a guardian recording only with a guardian message', () => {
+      expect(component.audioBlockedReason('GUARDIAN')).toContain('guardian message');
+      component.text.representativeDeclaration = 'अभिभावक';
+      expect(component.audioBlockedReason('GUARDIAN')).toBeNull();
+      expect(component.audioBlockedReason('MESSAGE')).toBeNull();
+    });
+
+    it('warns a recording when the text it reads was edited', () => {
+      expect(component.audioTextEdited('MESSAGE')).toBeFalse();
+      component.text.body = 'बदला';
+      expect(component.audioTextEdited('MESSAGE')).toBeTrue();
+      expect(component.audioTextEdited('DECLARATION')).toBeFalse();
+    });
+
+    it('refuses recordings over 20 MB in one save', () => {
+      component.onAudioChange('MESSAGE', clip(11 * 1024 * 1024));
+      component.onAudioChange('DECLARATION', clip(10 * 1024 * 1024));
+      fixture.detectChanges();
+      expect(component.audioTooLarge).toBeTrue();
+      expect(component.canSave).toBeFalse();
+      expect(el().textContent).toContain('more than 20 MB');
+    });
+
+    it('shows the server reason and keeps the edits when saving fails', () => {
+      component.text.body = 'नया';
+      notices.saveLanguage.and.returnValue(
+        of({ statusCode: 5000, errorMessage: 'declaration (patient declaration) is required' }),
+      );
+      component.save();
+      expect(dialogs.alert).toHaveBeenCalledWith('declaration (patient declaration) is required', 'error');
+      expect(component.text.body).toBe('नया');
+      notices.saveLanguage.and.returnValue(throwError(() => ({ error: { errorMessage: 'Save the English message first' } })));
+      component.save();
+      expect(dialogs.alert).toHaveBeenCalledWith('Save the English message first', 'error');
+      expect(component.busy).toBeFalse();
+    });
+
+    it('discards edits and recording changes', () => {
+      component.text.body = 'बदला';
+      component.onAudioChange('MESSAGE', 'REMOVE');
+      component.discard();
+      expect(component.text.body).toBe('हम आपकी सहमति चाहते हैं।');
+      expect(component.audioDirty).toBeFalse();
+    });
+
+    it('asks before leaving unsaved changes', () => {
+      component.text.body = 'बदला';
+      dialogs.confirm.and.returnValue(of(false));
+      component.selectLanguage('en');
+      expect(component.languageCode).toBe('hi');
+      expect(dialogs.confirm.calls.mostRecent().args[1]).toContain('Hindi');
+      dialogs.confirm.and.returnValue(of(true));
+      component.selectLanguage('en');
+      expect(component.languageCode).toBe('en');
+    });
+
+    it('goes back to English when the open language is turned off', () => {
+      component.languages = ['kn'];
+      component.languages = [];
+      component.ngOnChanges({ languages: {} as never });
+      expect(component.languageCode).toBe('hi');
+      create([drafted()], null, ['kn']);
+      open('kn');
+      component.languages = [];
+      component.ngOnChanges({ languages: {} as never });
+      expect(component.languageCode).toBe('en');
+    });
   });
 
-  it('shows a retry when the messages cannot be loaded', () => {
-    service.fetchNotices.and.returnValue(throwError(() => ({ status: 500 })));
-    fixture = TestBed.createComponent(ConsentMessageComponent);
-    component = fixture.componentInstance;
-    component.projectId = 12;
-    component.ngOnChanges({ projectId: {} as never });
-    fixture.detectChanges();
-    expect(component.loadFailed).toBeTrue();
-    expect(el().textContent).toContain('Could not load');
+  describe('another language, special cases', () => {
+    it('asks for the English message first when there is no draft', () => {
+      create([published()], status([], false));
+      open('hi');
+      expect(el().textContent).toContain('Save the English message first');
+      expect(component.audioBlockedReason('MESSAGE')).toBe('Save the English message first.');
+      expect(component.canSave).toBeFalse();
+      expect(notices.getMessage).not.toHaveBeenCalledWith(12, 'REGISTRATION', 'hi', 'DRAFT');
+    });
+
+    it('offers a retry when the draft of the language cannot be loaded', () => {
+      create([drafted()]);
+      notices.getMessage.and.returnValue(throwError(() => ({})));
+      open('hi');
+      expect(component.messageFailed).toBeTrue();
+      expect(component.audioBlockedReason('MESSAGE')).toContain('could not be loaded');
+      expect(el().querySelector('.consent-message-message-retry')).not.toBeNull();
+      notices.getMessage.and.returnValue(of({ statusCode: 5000 }));
+      component.loadMessage();
+      expect(component.messageFailed).toBeTrue();
+    });
+
+    it('starts a new draft from the published text', () => {
+      create([drafted()], status([{ languageCode: 'hi', languageName: 'Hindi', draft: null, published: flags() }]));
+      notices.getMessage.and.callFake((_p, _c, _l, version) =>
+        of({
+          statusCode: 200,
+          data: version === 'DRAFT' ? hiMessage({ body: '', declaration: '', audioRef: null }) : hiMessage({ version: 'PUBLISHED', body: 'पुराना' }),
+        }),
+      );
+      open('hi');
+      expect(component.canCopyPublished).toBeTrue();
+      (el().querySelector('.consent-message-copy-published') as HTMLButtonElement).click();
+      expect(notices.getMessage).toHaveBeenCalledWith(12, 'REGISTRATION', 'hi', 'PUBLISHED');
+      expect(component.text.body).toBe('पुराना');
+      expect(component.textDirty).toBeTrue();
+      expect(component.canCopyPublished).toBeFalse();
+      notices.getMessage.and.returnValue(of({ statusCode: 5000, errorMessage: 'No published version' }));
+      component.text.body = '';
+      component.text.declaration = '';
+      component.copyPublished();
+      expect(dialogs.alert).toHaveBeenCalledWith('No published version', 'error');
+    });
+
+    it('writes right-to-left languages right to left', () => {
+      create([drafted()], null, ['ur']);
+      notices.getMessage.and.returnValue(of({ statusCode: 200, data: hiMessage({ languageCode: 'ur' }) }));
+      open('ur');
+      const body = el().querySelector('textarea[name="consent-language-body"]') as HTMLTextAreaElement;
+      expect(body.getAttribute('dir')).toBe('rtl');
+      expect(component.isRtl('sd')).toBeTrue();
+      expect(component.isRtl('hi')).toBeFalse();
+    });
+
+    it('says when the language was machine translated', () => {
+      create([drafted()]);
+      notices.getMessage.and.returnValue(of({ statusCode: 200, data: hiMessage({ machineTranslated: true }) }));
+      open('hi');
+      expect(el().textContent).toContain('Machine translated. Check the wording');
+    });
   });
 
-  it('saves a draft only when there is new, non-empty text', () => {
-    create();
-    expect(component.canSave).toBeFalse();
-    component.content.body = '   ';
-    component.markDirty();
-    expect(component.canSave).toBeFalse();
-    component.content.body = 'Updated message';
-    const saved = {
-      ...published(),
-      draft: {
-        ...text,
-        body: 'Updated message',
-        savedBy: 'padmin1',
-        savedAt: null,
-      },
-    };
-    service.saveNoticeDraft.and.returnValue(
-      of({ statusCode: 200, data: saved }),
-    );
-    component.saveDraft();
-    expect(service.saveNoticeDraft).toHaveBeenCalledWith(
-      jasmine.objectContaining({
+  describe('English', () => {
+    it('shows every notice field in a box that grows to fit its text', () => {
+      create([drafted()]);
+      const boxes = el().querySelectorAll('.consent-message textarea');
+      expect(boxes.length).toBeGreaterThan(0);
+      boxes.forEach((t) => expect(t.hasAttribute('cdkTextareaAutosize')).withContext(t.getAttribute('name') || '').toBeTrue());
+      const grievance = el().querySelectorAll('.consent-message-grievance-fields input');
+      expect(Array.from(grievance).map((i) => i.getAttribute('name'))).toEqual([
+        'consent-message-grievance-phone',
+        'consent-message-grievance-email',
+      ]);
+    });
+
+    it('keeps the notice details and each recording inside their own box', () => {
+      create([drafted()]);
+      const notice = el().querySelector('.consent-message-notice')!;
+      const declarations = el().querySelector('.consent-message-declaration')!;
+      expect(notice.querySelectorAll('.consent-message-notice-fields textarea').length).toBe(component.sections.length);
+      expect(notice.querySelectorAll('app-consent-message-audio').length).toBe(1);
+      expect(declarations.querySelectorAll('app-consent-message-audio').length).toBe(2);
+      expect(el().querySelector('mat-expansion-panel')).toBeNull();
+    });
+
+    it('saves new text with saveDraft only when it is new and not empty', () => {
+      create();
+      expect(component.canSave).toBeFalse();
+      component.content.body = '  ';
+      component.markDirty();
+      expect(component.canSave).toBeFalse();
+      component.content.body = 'Updated';
+      service.saveNoticeDraft.and.returnValue(of({ statusCode: 200, data: drafted() }));
+      component.save();
+      expect(service.saveNoticeDraft).toHaveBeenCalledWith(
+        jasmine.objectContaining({ projectId: 12, serviceProviderId: 1, context: 'REGISTRATION', languageCode: 'en', body: 'Updated', savedBy: 'padmin1' }),
+      );
+      expect(notices.saveLanguage).not.toHaveBeenCalled();
+      expect(component.dirty).toBeFalse();
+      expect(dialogs.alert).toHaveBeenCalledWith('Draft saved', 'success');
+    });
+
+    it('saves the text, then its recordings with saveLanguage', () => {
+      create([drafted()]);
+      component.content.body = 'Updated';
+      component.markDirty();
+      component.onAudioChange('MESSAGE', clip());
+      service.saveNoticeDraft.and.returnValue(of({ statusCode: 200, data: drafted() }));
+      notices.saveLanguage.and.returnValue(of({ statusCode: 200, data: hiMessage({ languageCode: 'en' }) }));
+      component.save();
+      const req = notices.saveLanguage.calls.mostRecent().args[0];
+      expect(req.languageCode).toBe('en');
+      expect(req.text).toBeUndefined();
+      expect(req.audio!.MESSAGE).toBeDefined();
+      expect(component.audioDirty).toBeFalse();
+    });
+
+    it('saves only recordings when the text is unchanged', () => {
+      create([drafted()]);
+      component.onAudioChange('DECLARATION', 'REMOVE');
+      notices.saveLanguage.and.returnValue(of({ statusCode: 200, data: hiMessage({ languageCode: 'en' }) }));
+      component.save();
+      expect(service.saveNoticeDraft).not.toHaveBeenCalled();
+      expect(notices.saveLanguage.calls.mostRecent().args[0].removeAudio).toEqual(['DECLARATION']);
+    });
+
+    it('adds recordings to a published message: Save draft starts a new draft, then saves them', () => {
+      create([published()], status([], false));
+      expect(component.hasDraft).toBeFalse();
+      expect(el().textContent).toContain('This is the published message');
+      expect(component.audioBlockedReason('MESSAGE')).toBeNull();
+      expect(component.canSave).toBeFalse();
+      component.onAudioChange('MESSAGE', clip());
+      expect(component.canSave).toBeTrue();
+      service.saveNoticeDraft.and.returnValue(of({ statusCode: 200, data: drafted() }));
+      notices.saveLanguage.and.returnValue(of({ statusCode: 200, data: hiMessage({ languageCode: 'en' }) }));
+      component.save();
+      expect(service.saveNoticeDraft).toHaveBeenCalledWith(
+        jasmine.objectContaining({ languageCode: 'en', body: component.content.body }),
+      );
+      const req = notices.saveLanguage.calls.mostRecent().args[0];
+      expect(req.languageCode).toBe('en');
+      expect(req.audio!.MESSAGE).toBeDefined();
+      expect(component.audioDirty).toBeFalse();
+    });
+
+    it('asks for the message before a recording when there is no text', () => {
+      create([], status([], false));
+      expect(component.audioBlockedReason('MESSAGE')).toBe('Enter the consent message first.');
+    });
+
+    it('allows recordings once the English draft exists, and a guardian one with its text', () => {
+      create([drafted()]);
+      expect(component.audioBlockedReason('MESSAGE')).toBeNull();
+      expect(component.audioBlockedReason('GUARDIAN')).toContain('guardian / representative declaration');
+      expect(component.audioTextEdited('MESSAGE')).toBeFalse();
+      component.content.body = 'Changed';
+      expect(component.audioTextEdited('MESSAGE')).toBeTrue();
+    });
+
+    it('keeps the typed text when saving fails', () => {
+      create();
+      component.content.body = 'Typed';
+      component.markDirty();
+      service.saveNoticeDraft.and.returnValue(throwError(() => ({ error: { errorMessage: 'Nope' } })));
+      component.save();
+      expect(dialogs.alert).toHaveBeenCalledWith('Nope', 'error');
+      expect(component.content.body).toBe('Typed');
+      expect(component.dirty).toBeTrue();
+      service.saveNoticeDraft.and.returnValue(of({ statusCode: 5000 }));
+      component.save();
+      expect(dialogs.alert).toHaveBeenCalledWith('Could not save the draft', 'error');
+    });
+
+    it('discards English edits', () => {
+      create();
+      component.content.body = 'Typed';
+      component.markDirty();
+      component.discard();
+      expect(component.content.body).toBe(text.body);
+      expect(component.dirty).toBeFalse();
+    });
+  });
+
+  describe('publish', () => {
+    it('publishes every saved language together, with translateTo empty', () => {
+      create(
+        [drafted()],
+        status([{ languageCode: 'hi', languageName: 'Hindi', draft: flags(), published: null }]),
+        ['kn'],
+      );
+      component.requireReconsent = true;
+      dialogs.confirm.and.returnValue(of(true));
+      service.publishNotice.and.returnValue(
+        of({ statusCode: 200, data: { ...published(), published: { ...published().published!, version: 2 } } }),
+      );
+      component.publish();
+      const message = dialogs.confirm.calls.mostRecent().args[1];
+      expect(message).toContain('Publish English and Hindi together?');
+      expect(message).toContain('asked again');
+      expect(message).toContain('Kannada has no message in this draft');
+      expect(service.publishNotice).toHaveBeenCalledWith({
         projectId: 12,
         serviceProviderId: 1,
         context: 'REGISTRATION',
         languageCode: 'en',
-        body: 'Updated message',
-        dataItems: 'Name, phone',
-        savedBy: 'padmin1',
-      }),
-    );
-    expect(component.dirty).toBeFalse();
-    expect(component.current?.draft?.body).toBe('Updated message');
-    expect(dialogs.alert).toHaveBeenCalledWith('Draft saved', 'success');
-  });
-
-  it('keeps the typed text when saving fails', () => {
-    create();
-    component.content.body = 'Updated message';
-    component.markDirty();
-    service.saveNoticeDraft.and.returnValue(
-      of({ statusCode: 5000, errorMessage: 'No' }),
-    );
-    component.saveDraft();
-    expect(component.dirty).toBeTrue();
-    expect(component.content.body).toBe('Updated message');
-    expect(dialogs.alert).toHaveBeenCalledWith('No', 'error');
-  });
-
-  it('publishes the saved draft after confirming, with the re-consent choice', () => {
-    create([drafted()]);
-    component.requireReconsent = true;
-    dialogs.confirm.and.returnValue(of(true));
-    const after = {
-      ...published(),
-      published: { ...published().published!, body: 'New text', version: 2 },
-    };
-    service.publishNotice.and.returnValue(of({ statusCode: 200, data: after }));
-    component.publish();
-    expect(dialogs.confirm.calls.mostRecent().args[1]).toContain('asked again');
-    expect(service.publishNotice).toHaveBeenCalledWith({
-      projectId: 12,
-      serviceProviderId: 1,
-      context: 'REGISTRATION',
-      languageCode: 'en',
-      requireReconsent: true,
-      publishedBy: 'padmin1',
-      translateTo: [],
-    });
-    expect(service.fetchNotices).toHaveBeenCalledTimes(1);
-    expect(component.statusOf(component.current)).toBe('Published v2');
-    expect(component.requireReconsent).toBeFalse();
-    expect(dialogs.alert).toHaveBeenCalledWith(
-      'Published, version 2',
-      'success',
-    );
-  });
-
-  it('does not publish unsaved text or when the admin cancels', () => {
-    create([drafted()]);
-    component.markDirty();
-    component.publish();
-    expect(dialogs.confirm).not.toHaveBeenCalled();
-    component.discard();
-    dialogs.confirm.and.returnValue(of(false));
-    component.publish();
-    expect(service.publishNotice).not.toHaveBeenCalled();
-  });
-
-  describe('error and edge paths', () => {
-    it('treats a non-200 load as failed and an empty list as no messages', () => {
-      service.fetchNotices.and.returnValue(of({ statusCode: 5000 }));
-      fixture = TestBed.createComponent(ConsentMessageComponent);
-      component = fixture.componentInstance;
-      component.projectId = 12;
-      component.ngOnChanges({ projectId: {} as never });
-      expect(component.loadFailed).toBeTrue();
-      service.fetchNotices.and.returnValue(of({ statusCode: 200, data: null }));
-      component.load();
-      expect(component.entries).toEqual([]);
+        requireReconsent: true,
+        publishedBy: 'padmin1',
+        translateTo: [],
+      });
+      expect(dialogs.alert).toHaveBeenCalledWith('Published, version 2', 'success');
+      expect(service.fetchNotices).toHaveBeenCalledTimes(2);
     });
 
-    it('labels a draft that was never published', () => {
-      create([{ ...drafted(), published: null }]);
-      expect(component.statusOf(component.current)).toBe('Draft');
+    it('does not publish when the admin cancels', () => {
+      create([drafted()]);
+      dialogs.confirm.and.returnValue(of(false));
+      component.publish();
+      expect(service.publishNotice).not.toHaveBeenCalled();
     });
 
-    it('does not save without changes and reports save errors', () => {
-      create();
-      component.saveDraft();
-      expect(service.saveNoticeDraft).not.toHaveBeenCalled();
-      component.content.body = 'Edited';
-      component.markDirty();
-      service.saveNoticeDraft.and.returnValue(of(null));
-      component.saveDraft();
-      expect(dialogs.alert).toHaveBeenCalledWith(
-        'Could not save the draft',
-        'error',
+    it('waits for unsaved changes and incomplete languages', () => {
+      create(
+        [drafted()],
+        status([{ languageCode: 'hi', languageName: 'Hindi', draft: flags({ hasDeclaration: false }), published: null }]),
       );
-      service.saveNoticeDraft.and.returnValue(
-        throwError(() => ({ error: { errorMessage: 'Server says no' } })),
-      );
-      component.saveDraft();
-      expect(dialogs.alert).toHaveBeenCalledWith('Server says no', 'error');
-      service.saveNoticeDraft.and.returnValue(
-        throwError(() => ({ errorMessage: 'Plain error' })),
-      );
-      component.saveDraft();
-      expect(dialogs.alert).toHaveBeenCalledWith('Plain error', 'error');
-      service.saveNoticeDraft.and.returnValue(throwError(() => null));
-      component.saveDraft();
-      expect(dialogs.alert).toHaveBeenCalledWith(
-        'Could not save the draft',
-        'error',
-      );
-      expect(component.busy).toBeFalse();
+      expect(component.canPublish).toBeFalse();
+      expect(component.publishHint).toBe('Enter the message and the patient declaration in Hindi');
+      component.status = status([]);
+      expect(component.canPublish).toBeTrue();
+      component.onAudioChange('MESSAGE', 'REMOVE');
+      expect(component.canPublish).toBeFalse();
+      expect(component.publishHint).toBe('Save English before publishing');
+      component.publish();
+      expect(dialogs.confirm).not.toHaveBeenCalled();
     });
 
     it('reports publish errors', () => {
       create([drafted()]);
       dialogs.confirm.and.returnValue(of(true));
-      service.publishNotice.and.returnValue(
-        of({ statusCode: 5000, errorMessage: 'Enter the patient declaration' }),
-      );
+      service.publishNotice.and.returnValue(of({ statusCode: 5000, errorMessage: 'Enter the message and the patient declaration in Tamil' }));
       component.publish();
-      expect(dialogs.alert).toHaveBeenCalledWith(
-        'Enter the patient declaration',
-        'error',
-      );
-      service.publishNotice.and.returnValue(of(null));
-      component.publish();
-      expect(dialogs.alert).toHaveBeenCalledWith('Could not publish', 'error');
-      service.publishNotice.and.returnValue(
-        throwError(() => ({ error: { errorMessage: 'Down' } })),
-      );
-      component.publish();
-      expect(dialogs.alert).toHaveBeenCalledWith('Down', 'error');
-      service.publishNotice.and.returnValue(
-        throwError(() => ({ errorMessage: 'Plain' })),
-      );
-      component.publish();
-      expect(dialogs.alert).toHaveBeenCalledWith('Plain', 'error');
+      expect(dialogs.alert).toHaveBeenCalledWith('Enter the message and the patient declaration in Tamil', 'error');
       service.publishNotice.and.returnValue(throwError(() => null));
       component.publish();
       expect(dialogs.alert).toHaveBeenCalledWith('Could not publish', 'error');
       expect(component.busy).toBeFalse();
     });
-  });
 
-  describe('English only, no translation', () => {
-    it('edits English with no language picker or translation view', () => {
-      create();
-      expect(component.languageCode).toBe('en');
-      expect(el().querySelector('.consent-message-languages')).toBeNull();
-      expect(el().querySelector('.consent-message-translation')).toBeNull();
-      expect(el().querySelector('textarea')).not.toBeNull();
-      expect(el().textContent).toContain('Consent message (English)');
-      expect(el().textContent).not.toContain('translated');
+    it('joins names into a sentence', () => {
+      expect(listOf([])).toBe('');
+      expect(listOf(['Hindi'])).toBe('Hindi');
+      expect(listOf(['English', 'Hindi', 'Tamil'])).toBe('English, Hindi and Tamil');
     });
   });
 
@@ -360,7 +788,7 @@ describe('ConsentMessageComponent', () => {
         el().querySelector('textarea[name="consent-message-declaration"]'),
       ).not.toBeNull();
       expect(
-        el().querySelectorAll('.consent-message-grievance input').length,
+        el().querySelectorAll('.consent-message-grievance input, .consent-message-grievance textarea').length,
       ).toBe(5);
     });
 
@@ -386,14 +814,14 @@ describe('ConsentMessageComponent', () => {
       expect(component.declarationMissing).toBeTrue();
       expect(component.canPublish).toBeFalse();
       expect(component.publishHint).toBe(
-        'Enter the patient declaration and save the draft',
+        'Enter the English patient declaration and save it',
       );
       fixture.detectChanges();
       expect(
         el().querySelector('.consent-message-publish-hint')?.textContent,
-      ).toContain('Enter the patient declaration');
+      ).toContain('Enter the English patient declaration');
       component.markDirty();
-      expect(component.publishHint).toBe('Save the draft before publishing');
+      expect(component.publishHint).toBe('Save English before publishing');
       component.discard();
       component.content.declaration = 'I agree';
       expect(component.publishHint).toBe('');
@@ -401,10 +829,10 @@ describe('ConsentMessageComponent', () => {
 
     it('asks for a draft first when there is none', () => {
       create([]);
-      expect(component.publishHint).toBe('Save a draft before publishing');
+      expect(component.publishHint).toBe('Save the English message before publishing');
       create();
       expect(component.publishHint).toBe(
-        'Change the message and save a draft to publish a new version',
+        'Change the English message and save it to start a new version',
       );
     });
 
@@ -422,8 +850,8 @@ describe('ConsentMessageComponent', () => {
       service.saveNoticeDraft.and.returnValue(
         of({ statusCode: 200, data: draft }),
       );
-      component.saveDraft();
-      expect(component.current?.draft?.body).toBe('Updated message');
+      component.save();
+      expect(component.englishEntry?.draft?.body).toBe('Updated message');
       expect(component.canPublish).toBeTrue();
       // An entry without context or languageCode.
       create([]);
@@ -432,9 +860,9 @@ describe('ConsentMessageComponent', () => {
       service.saveNoticeDraft.and.returnValue(
         of({ statusCode: 200, data: { draft, published: null } }),
       );
-      component.saveDraft();
-      expect(component.current?.context).toBe('REGISTRATION');
-      expect(component.current?.languageCode).toBe('en');
+      component.save();
+      expect(component.englishEntry?.context).toBe('REGISTRATION');
+      expect(component.englishEntry?.languageCode).toBe('en');
       expect(component.canPublish).toBeTrue();
     });
 
@@ -509,7 +937,7 @@ describe('ConsentMessageComponent', () => {
       component.content.grievance.phone = '12345';
       expect(component.canPublish).toBeFalse();
       expect(component.publishHint).toBe(
-        'Fix the grievance contact and save the draft',
+        'Fix the grievance contact and save it',
       );
       component.content.grievance.phone = '1800-000-0000';
       expect(component.canPublish).toBeTrue();
@@ -529,7 +957,7 @@ describe('ConsentMessageComponent', () => {
       service.saveNoticeDraft.and.returnValue(
         of({ statusCode: 200, data: published() }),
       );
-      component.saveDraft();
+      component.save();
       expect(service.saveNoticeDraft).toHaveBeenCalledWith(
         jasmine.objectContaining({
           declaration: 'I agree',
@@ -548,7 +976,7 @@ describe('ConsentMessageComponent', () => {
       service.saveNoticeDraft.and.returnValue(
         of({ statusCode: 200, data: published() }),
       );
-      component.saveDraft();
+      component.save();
       expect(
         service.saveNoticeDraft.calls.mostRecent().args[0].grievanceInfo,
       ).toBe('Call the DPO');
@@ -593,4 +1021,5 @@ describe('ConsentMessageComponent', () => {
       el().querySelector('.consent-message-preview-card')!.textContent,
     ).toContain('You can withdraw it at any visit.');
   });
+
 });

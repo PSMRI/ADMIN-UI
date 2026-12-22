@@ -1,7 +1,12 @@
 <div class="consent-message">
-  <p class="consent-message-intro">
+  <p class="consent-message-intro" *ngIf="isSource">
     The message field staff read or show to the patient before taking consent.
-    Write it in English.
+    Write it in English, then enter it in each of the project's languages.
+    Publishing puts every saved language live together.
+  </p>
+  <p class="consent-message-intro" *ngIf="!isSource">
+    The {{ currentLanguageName }} message. Enter it from the English text, read
+    it aloud to record its audio, then save it.
   </p>
 
   <p class="consent-message-error" role="alert" *ngIf="loadFailed">
@@ -17,49 +22,348 @@
   </p>
 
   <ng-container *ngIf="!loadFailed">
+    <div class="consent-message-langs-head">
+      <h5>Languages</h5>
+      <span class="consent-message-hint" *ngIf="languages.length > 1">{{
+        audioSummary
+      }}</span>
+    </div>
+    <p class="consent-message-error" role="alert" *ngIf="statusFailed">
+      Could not load the status of each language.
+      <button
+        mat-button
+        type="button"
+        class="consent-message-status-retry"
+        (click)="refreshStatus()"
+      >
+        Retry
+      </button>
+    </p>
+    <div
+      class="consent-message-langs"
+      role="group"
+      aria-label="Language of the consent message"
+    >
+      <button
+        type="button"
+        class="consent-message-lang"
+        *ngFor="let code of languages"
+        [class.consent-message-lang-active]="code === languageCode"
+        [attr.aria-pressed]="code === languageCode"
+        [disabled]="busy"
+        (click)="selectLanguage(code)"
+      >
+        <span class="consent-message-lang-name">{{ nameOf(code) }}</span>
+        <span
+          class="consent-message-lang-status"
+          [ngClass]="'consent-message-tone-' + languageStatus(code).tone"
+        >
+          <mat-icon aria-hidden="true">{{
+            languageStatus(code).icon
+          }}</mat-icon>
+          {{ languageStatus(code).label }}
+        </span>
+      </button>
+    </div>
+    <p class="consent-message-hint">
+      Add or remove languages in the Languages tab.
+    </p>
+
     <ng-container *ngIf="languageCode">
-      <div class="consent-message-state">
-        <span class="consent-message-badge">{{ statusOf(current) }}</span>
-        <span *ngIf="current?.published as published">
+      <div class="consent-message-state" *ngIf="isSource">
+        <span class="consent-message-badge">{{ statusText(englishEntry) }}</span>
+        <span *ngIf="englishEntry?.published as published">
           Published by {{ published.publishedBy }} on
           {{ published.publishedAt | date: "d MMM y, HH:mm" }}
         </span>
-        <span *ngIf="current?.draft as draft">
+        <span *ngIf="englishEntry?.draft as draft">
           · Draft saved by {{ draft.savedBy }} on
           {{ draft.savedAt | date: "d MMM y, HH:mm" }}
         </span>
       </div>
-      <p class="consent-message-hint" *ngIf="fallbackNote">
-        {{ fallbackNote }}
+      <p
+        class="consent-message-hint"
+        *ngIf="isSource && !hasDraft && englishEntry?.published"
+      >
+        This is the published message. To change it or its recordings, edit it
+        or add recordings, then Save draft: that starts a new version, and
+        field staff keep the published one until you publish again.
+      </p>
+      <p class="consent-message-hint" *ngIf="isSource && !englishEntry?.published">
+        Until a message is published, field staff see the central consent
+        message.
       </p>
 
-      <ng-container>
-        <mat-form-field class="consent-message-body">
-          <mat-label>Consent message (English)</mat-label>
-          <textarea
-            matInput
-            name="consent-message-body"
-            rows="7"
-            required
-            [maxlength]="maxLength"
-            [(ngModel)]="content.body"
-            (ngModelChange)="markDirty()"
-          ></textarea>
-          <mat-hint>A blank line starts a new paragraph.</mat-hint>
-          <mat-hint align="end"
-            >{{ content.body.length }} / {{ maxLength }}</mat-hint
-          >
-        </mat-form-field>
+      <!-- Another language -->
+      <ng-container *ngIf="!isSource">
+        <p class="consent-message-error" role="alert" *ngIf="!hasDraft">
+          Save the English message first. {{ currentLanguageName }} is saved
+          into the same draft.
+        </p>
         <p
           class="consent-message-error"
           role="alert"
-          *ngIf="dirty && bodyMissing"
+          *ngIf="hasDraft && messageFailed"
         >
-          Enter the consent message.
+          Could not load the {{ currentLanguageName }} draft.
+          <button
+            mat-button
+            type="button"
+            class="consent-message-message-retry"
+            (click)="loadMessage()"
+          >
+            Retry
+          </button>
         </p>
+        <p class="consent-message-hint" *ngIf="messageLoading">Loading…</p>
+
+        <ng-container *ngIf="hasDraft && !messageFailed && !messageLoading">
+          <p
+            class="consent-message-warning"
+            role="status"
+            *ngIf="message?.machineTranslated"
+          >
+            Machine translated. Check the wording before you record and
+            publish.
+          </p>
+          <div class="consent-message-copy" *ngIf="canCopyPublished">
+            <span
+              >This draft has no {{ currentLanguageName }} text yet, but the
+              published version has. Start from it and review it; recordings
+              are not copied.</span
+            >
+            <button
+              mat-stroked-button
+              color="primary"
+              type="button"
+              class="consent-message-copy-published"
+              (click)="copyPublished()"
+            >
+              Start from the published text
+            </button>
+          </div>
+
+          <section
+            class="consent-message-group consent-message-notice"
+            [attr.lang]="languageCode"
+            [attr.dir]="isRtl(languageCode) ? 'rtl' : null"
+          >
+            <h5 lang="en" dir="ltr">Consent message</h5>
+            <p class="consent-message-hint" lang="en" dir="ltr">
+              Enter it in {{ currentLanguageName }}, then read it aloud, with
+              the notice details, to record it.
+            </p>
+            <p
+              class="consent-message-english"
+              lang="en"
+              dir="ltr"
+              *ngIf="englishOf('body')"
+            >
+              <span class="consent-message-english-label">English</span
+              >{{ englishOf("body") }}
+            </p>
+            <mat-form-field class="consent-message-body">
+              <mat-label>Consent message ({{ currentLanguageName }})</mat-label>
+              <textarea
+                matInput
+                name="consent-language-body"
+                cdkTextareaAutosize
+              [cdkAutosizeMinRows]="7"
+                required
+                [attr.lang]="languageCode"
+                [attr.dir]="isRtl(languageCode) ? 'rtl' : 'ltr'"
+                [maxlength]="translationBodyMax"
+                [(ngModel)]="text.body"
+              ></textarea>
+              <mat-hint>A blank line starts a new paragraph.</mat-hint>
+            </mat-form-field>
+            <p
+              class="consent-message-error"
+              role="alert"
+              *ngIf="textDirty && textErrors.body"
+            >
+              {{ textErrors.body }}
+            </p>
+
+            <h6 class="consent-message-subhead" lang="en" dir="ltr">
+              Notice details (optional)
+            </h6>
+            <div class="consent-message-notice-fields">
+              <div class="consent-message-field" *ngFor="let d of details">
+                <p
+                  class="consent-message-english"
+                  lang="en"
+                  dir="ltr"
+                  *ngIf="englishOf(d.english)"
+                >
+                  <span class="consent-message-english-label">English</span
+                  >{{ englishOf(d.english) }}
+                </p>
+                <mat-form-field class="consent-message-section">
+                  <mat-label>{{ d.label }}</mat-label>
+                  <textarea
+                    matInput
+                    cdkTextareaAutosize
+              [cdkAutosizeMinRows]="2"
+                    [name]="'consent-language-' + d.key"
+                    [attr.lang]="languageCode"
+                    [attr.dir]="isRtl(languageCode) ? 'rtl' : 'ltr'"
+                    [maxlength]="translationFieldMax"
+                    [(ngModel)]="text[d.key]"
+                  ></textarea>
+                </mat-form-field>
+              </div>
+            </div>
+            <ng-container
+              *ngTemplateOutlet="recording; context: { $implicit: 'MESSAGE' }"
+            ></ng-container>
+          </section>
+
+          <section
+            class="consent-message-group consent-message-declaration"
+            [attr.lang]="languageCode"
+            [attr.dir]="isRtl(languageCode) ? 'rtl' : null"
+          >
+            <h5 lang="en" dir="ltr">Patient and guardian declarations</h5>
+            <p
+              class="consent-message-english"
+              lang="en"
+              dir="ltr"
+              *ngIf="englishOf('declaration')"
+            >
+              <span class="consent-message-english-label">English</span
+              >{{ englishOf("declaration") }}
+            </p>
+            <mat-form-field class="consent-message-body">
+              <mat-label>Declaration ({{ currentLanguageName }})</mat-label>
+              <textarea
+                matInput
+                name="consent-language-declaration"
+                cdkTextareaAutosize
+                [cdkAutosizeMinRows]="3"
+                [attr.lang]="languageCode"
+                [attr.dir]="isRtl(languageCode) ? 'rtl' : 'ltr'"
+                [(ngModel)]="text.declaration"
+              ></textarea>
+              <mat-hint>Needed before publishing.</mat-hint>
+            </mat-form-field>
+            <p
+              class="consent-message-warning consent-message-no-declaration"
+              role="status"
+              *ngIf="text.body.trim() && !text.declaration.trim()"
+            >
+              {{ currentLanguageName }} can be saved with only its message and
+              recording; add the patient declaration before publishing.
+            </p>
+            <ng-container
+              *ngTemplateOutlet="
+                recording;
+                context: { $implicit: 'DECLARATION' }
+              "
+            ></ng-container>
+
+            <p
+              class="consent-message-english"
+              lang="en"
+              dir="ltr"
+              *ngIf="englishOf('representativeDeclaration')"
+            >
+              <span class="consent-message-english-label">English</span
+              >{{ englishOf("representativeDeclaration") }}
+            </p>
+            <mat-form-field class="consent-message-body">
+              <mat-label
+                >Guardian / representative declaration ({{
+                  currentLanguageName
+                }}){{ guardianRequired ? "" : " (optional)" }}</mat-label
+              >
+              <textarea
+                matInput
+                name="consent-language-guardian"
+                cdkTextareaAutosize
+              [cdkAutosizeMinRows]="3"
+                [required]="guardianRequired"
+                [attr.lang]="languageCode"
+                [attr.dir]="isRtl(languageCode) ? 'rtl' : 'ltr'"
+                [(ngModel)]="text.representativeDeclaration"
+              ></textarea>
+              <mat-hint *ngIf="guardianRequired"
+                >Required: the English message has one.</mat-hint
+              >
+            </mat-form-field>
+            <p
+              class="consent-message-error"
+              role="alert"
+              *ngIf="textDirty && textErrors.representativeDeclaration"
+            >
+              {{ textErrors.representativeDeclaration }}
+            </p>
+            <ng-container
+              *ngTemplateOutlet="recording; context: { $implicit: 'GUARDIAN' }"
+            ></ng-container>
+          </section>
+        </ng-container>
+      </ng-container>
+
+      <!-- English -->
+      <ng-container *ngIf="isSource">
+        <section class="consent-message-group consent-message-notice">
+          <h5>Consent message</h5>
+          <p class="consent-message-hint">
+            What field staff read or show to the patient, with the notice
+            details below it.
+          </p>
+          <mat-form-field class="consent-message-body">
+            <mat-label>Consent message (English)</mat-label>
+            <textarea
+              matInput
+              name="consent-message-body"
+              cdkTextareaAutosize
+              [cdkAutosizeMinRows]="7"
+              required
+              [maxlength]="maxLength"
+              [(ngModel)]="content.body"
+              (ngModelChange)="markDirty()"
+            ></textarea>
+            <mat-hint>A blank line starts a new paragraph.</mat-hint>
+            <mat-hint align="end"
+              >{{ content.body.length }} / {{ maxLength }}</mat-hint
+            >
+          </mat-form-field>
+          <p
+            class="consent-message-error"
+            role="alert"
+            *ngIf="dirty && bodyMissing"
+          >
+            Enter the consent message.
+          </p>
+
+          <h6 class="consent-message-subhead">Notice details (optional)</h6>
+          <div class="consent-message-notice-fields">
+            <mat-form-field
+              class="consent-message-section"
+              *ngFor="let s of sections"
+            >
+              <mat-label>{{ s.label }}</mat-label>
+              <textarea
+                matInput
+                cdkTextareaAutosize
+                [cdkAutosizeMinRows]="1"
+                [name]="'consent-message-' + s.key"
+                [placeholder]="s.hint"
+                [maxlength]="500"
+                [(ngModel)]="content[s.key]"
+                (ngModelChange)="markDirty()"
+              ></textarea>
+            </mat-form-field>
+          </div>
+          <ng-container
+            *ngTemplateOutlet="recording; context: { $implicit: 'MESSAGE' }"
+          ></ng-container>
+        </section>
 
         <section class="consent-message-group consent-message-declaration">
-          <h5>Patient declaration</h5>
+          <h5>Patient and guardian declarations</h5>
           <p class="consent-message-hint">
             What the patient agrees to after the message. Saved with every
             consent as proof.
@@ -69,7 +373,8 @@
             <textarea
               matInput
               name="consent-message-declaration"
-              rows="3"
+              cdkTextareaAutosize
+              [cdkAutosizeMinRows]="3"
               [maxlength]="declarationMaxLength"
               [(ngModel)]="content.declaration"
               (ngModelChange)="markDirty()"
@@ -80,6 +385,9 @@
               {{ declarationMaxLength }}</mat-hint
             >
           </mat-form-field>
+          <ng-container
+            *ngTemplateOutlet="recording; context: { $implicit: 'DECLARATION' }"
+          ></ng-container>
           <mat-form-field class="consent-message-body">
             <mat-label
               >Guardian / representative declaration (optional)</mat-label
@@ -87,16 +395,20 @@
             <textarea
               matInput
               name="consent-message-representative-declaration"
-              rows="3"
+              cdkTextareaAutosize
+              [cdkAutosizeMinRows]="3"
               [maxlength]="declarationMaxLength"
               [(ngModel)]="content.representativeDeclaration"
               (ngModelChange)="markDirty()"
             ></textarea>
             <mat-hint
-              >Shown when a guardian or representative consents. Empty: the
-              patient declaration.</mat-hint
+              >Shown when a guardian or representative consents. When set,
+              every language needs one.</mat-hint
             >
           </mat-form-field>
+          <ng-container
+            *ngTemplateOutlet="recording; context: { $implicit: 'GUARDIAN' }"
+          ></ng-container>
         </section>
 
         <section class="consent-message-group consent-message-grievance">
@@ -106,47 +418,45 @@
             grievance contact.
           </p>
           <div class="consent-message-grievance-fields">
-            <mat-form-field
-              class="consent-message-section"
-              *ngFor="let f of grievanceFields"
-            >
-              <mat-label>{{ f.label }}</mat-label>
-              <input
-                matInput
-                [name]="'consent-message-grievance-' + f.key"
-                [placeholder]="f.hint"
-                [maxlength]="f.max"
-                [attr.type]="f.key === 'phone' ? 'tel' : f.key === 'email' ? 'email' : null"
-                [attr.inputmode]="f.key === 'phone' ? 'tel' : null"
-                [(ngModel)]="content.grievance[f.key]"
-                (ngModelChange)="markDirty()"
-              />
-            </mat-form-field>
+            <ng-container *ngFor="let f of grievanceFields">
+              <mat-form-field
+                class="consent-message-section"
+                *ngIf="f.key === 'phone' || f.key === 'email'"
+              >
+                <mat-label>{{ f.label }}</mat-label>
+                <input
+                  matInput
+                  [name]="'consent-message-grievance-' + f.key"
+                  [placeholder]="f.hint"
+                  [maxlength]="f.max"
+                  [attr.type]="f.key === 'phone' ? 'tel' : 'email'"
+                  [attr.inputmode]="f.key === 'phone' ? 'tel' : null"
+                  [(ngModel)]="content.grievance[f.key]"
+                  (ngModelChange)="markDirty()"
+                />
+              </mat-form-field>
+              <mat-form-field
+                class="consent-message-section"
+                *ngIf="f.key !== 'phone' && f.key !== 'email'"
+              >
+                <mat-label>{{ f.label }}</mat-label>
+                <textarea
+                  matInput
+                  cdkTextareaAutosize
+                  [cdkAutosizeMinRows]="1"
+                  [name]="'consent-message-grievance-' + f.key"
+                  [placeholder]="f.hint"
+                  [maxlength]="f.max"
+                  [(ngModel)]="content.grievance[f.key]"
+                  (ngModelChange)="markDirty()"
+                ></textarea>
+              </mat-form-field>
+            </ng-container>
           </div>
           <p class="consent-message-error" role="alert" *ngIf="grievanceError">
             {{ grievanceError }}
           </p>
         </section>
-
-        <mat-expansion-panel class="consent-message-sections">
-          <mat-expansion-panel-header>
-            <mat-panel-title>Notice details (optional)</mat-panel-title>
-          </mat-expansion-panel-header>
-          <mat-form-field
-            class="consent-message-section"
-            *ngFor="let s of sections"
-          >
-            <mat-label>{{ s.label }}</mat-label>
-            <input
-              matInput
-              [name]="'consent-message-' + s.key"
-              [placeholder]="s.hint"
-              [maxlength]="500"
-              [(ngModel)]="content[s.key]"
-              (ngModelChange)="markDirty()"
-            />
-          </mat-form-field>
-        </mat-expansion-panel>
 
         <div class="consent-message-preview" *ngIf="showPreview">
           <h5>Preview for field staff</h5>
@@ -173,59 +483,92 @@
             </dl>
           </div>
         </div>
-
-        <div class="consent-message-actions">
-          <mat-checkbox
-            color="primary"
-            class="consent-message-reconsent"
-            name="consent-message-reconsent"
-            [(ngModel)]="requireReconsent"
-            [disabled]="!canPublish"
-            >Ask patients who already consented to consent again</mat-checkbox
-          >
-          <span class="consent-message-spacer"></span>
-          <button
-            mat-raised-button
-            type="button"
-            class="consent-message-preview-toggle"
-            (click)="togglePreview()"
-          >
-            {{ showPreview ? "Hide preview" : "Preview" }}
-          </button>
-          <button
-            mat-raised-button
-            type="button"
-            class="consent-message-discard"
-            [disabled]="!dirty || busy"
-            (click)="discard()"
-          >
-            Discard changes
-          </button>
-          <button
-            mat-raised-button
-            type="button"
-            class="consent-message-save"
-            [disabled]="!canSave"
-            (click)="saveDraft()"
-          >
-            Save draft
-          </button>
-          <button
-            mat-raised-button
-            color="primary"
-            type="button"
-            class="mat_blue consent-message-publish"
-            [disabled]="!canPublish"
-            [title]="publishHint"
-            (click)="publish()"
-          >
-            Publish
-          </button>
-        </div>
-        <p class="consent-message-hint consent-message-publish-hint" *ngIf="!canPublish && publishHint">
-          {{ publishHint }}
-        </p>
       </ng-container>
+
+      <p class="consent-message-error" role="alert" *ngIf="audioTooLarge">
+        The new recordings add up to more than 20 MB. Save some of them first.
+      </p>
+      <p
+        class="consent-message-warning"
+        role="status"
+        *ngIf="englishEntry?.draft && languagesNotInDraft.length"
+      >
+        Not in this draft yet: {{ languagesNotInDraft.length }} of the project's
+        languages. They stay as last published (or hidden) until they are saved
+        and published.
+      </p>
+
+      <div class="consent-message-actions">
+        <mat-checkbox
+          color="primary"
+          class="consent-message-reconsent"
+          name="consent-message-reconsent"
+          *ngIf="isSource"
+          [(ngModel)]="requireReconsent"
+          [disabled]="!canPublish"
+          >Ask patients who already consented to consent again</mat-checkbox
+        >
+        <span class="consent-message-spacer"></span>
+        <button
+          mat-raised-button
+          type="button"
+          class="consent-message-preview-toggle"
+          *ngIf="isSource"
+          (click)="togglePreview()"
+        >
+          {{ showPreview ? "Hide preview" : "Preview" }}
+        </button>
+        <button
+          mat-raised-button
+          type="button"
+          class="consent-message-discard"
+          [disabled]="!unsaved || busy"
+          (click)="discard()"
+        >
+          Discard changes
+        </button>
+        <button
+          mat-raised-button
+          type="button"
+          class="consent-message-save"
+          [disabled]="!canSave"
+          (click)="save()"
+        >
+          {{ isSource ? "Save draft" : "Save " + currentLanguageName }}
+        </button>
+        <button
+          mat-raised-button
+          color="primary"
+          type="button"
+          class="mat_blue consent-message-publish"
+          [disabled]="!canPublish"
+          [title]="publishHint"
+          (click)="publish()"
+        >
+          Publish
+        </button>
+      </div>
+      <p
+        class="consent-message-hint consent-message-publish-hint"
+        *ngIf="!canPublish && publishHint"
+      >
+        {{ publishHint }}
+      </p>
     </ng-container>
   </ng-container>
 </div>
+
+<ng-template #recording let-type>
+  <app-consent-message-audio
+    [type]="type"
+    [savedRef]="savedRef(type)"
+    [savedUrl]="savedUrl(type)"
+    [publishedRef]="publishedRef(type)"
+    [publishedUrl]="publishedUrl(type)"
+    [change]="changeOf(type)"
+    (changeChange)="onAudioChange(type, $event)"
+    [blockedReason]="audioBlockedReason(type)"
+    [textEdited]="audioTextEdited(type)"
+    [busy]="busy"
+  ></app-consent-message-audio>
+</ng-template>

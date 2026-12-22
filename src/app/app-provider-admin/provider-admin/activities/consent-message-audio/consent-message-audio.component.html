@@ -1,0 +1,156 @@
+<section class="cma" [attr.aria-label]="'Recording of the ' + name">
+  <p class="cma-hint cma-off" *ngIf="blockedReason">{{ blockedReason }}</p>
+
+  <div class="cma-current" *ngIf="savedRef && !pending">
+    <div class="cma-current-meta">
+      <span class="cma-state" [class.cma-state-draft]="removing">{{
+        removing ? "Removed when you save" : "Saved in the draft"
+      }}</span>
+      <strong class="cma-file">{{ savedName }}</strong>
+    </div>
+    <div class="cma-row">
+      <audio
+        *ngIf="savedPlayUrl && !removing"
+        class="cma-player cma-saved-player"
+        controls
+        preload="none"
+        [src]="savedPlayUrl"
+      ></audio>
+      <span class="cma-hint" *ngIf="!savedPlayUrl && !removing"
+        >Playback here needs the recording address (consentNoticeAudioBaseUrl).</span
+      >
+      <span class="cma-spacer"></span>
+      <button
+        mat-button
+        type="button"
+        class="cma-undo"
+        *ngIf="removing"
+        [disabled]="busy"
+        (click)="undo()"
+      >
+        Undo
+      </button>
+      <button
+        mat-stroked-button
+        color="warn"
+        type="button"
+        class="cma-remove"
+        *ngIf="!removing"
+        [disabled]="locked || recording"
+        (click)="remove()"
+      >
+        <mat-icon>delete_outline</mat-icon> Remove
+      </button>
+    </div>
+    <p class="cma-warn" role="alert" *ngIf="textEdited && !removing">
+      The {{ name }} text changed. Record or upload this again so they match.
+    </p>
+  </div>
+
+  <div class="cma-current cma-published" *ngIf="showPublished">
+    <div class="cma-current-meta">
+      <span class="cma-state">Published</span>
+      <strong class="cma-file">{{ publishedName }}</strong>
+    </div>
+    <div class="cma-row">
+      <audio
+        *ngIf="publishedUrl"
+        class="cma-player cma-published-player"
+        controls
+        preload="none"
+        [src]="publishedUrl"
+      ></audio>
+      <span class="cma-hint" *ngIf="!publishedUrl"
+        >Playback here needs the recording address (consentNoticeAudioBaseUrl).</span
+      >
+    </div>
+    <p class="cma-hint">
+      Field staff hear this now. A new draft starts without it: upload or record
+      it again to keep it.
+    </p>
+  </div>
+
+  <div class="cma-pending" *ngIf="pending as p">
+    <div class="cma-current-meta">
+      <span class="cma-state cma-state-new">{{
+        savedRef ? "Replaces the saved recording when you save" : "Added when you save"
+      }}</span>
+      <strong class="cma-file">{{ p.fileName }}</strong>
+      <span>{{ formatDuration(p.durationSeconds) }}</span>
+      <span>{{ formatSize(p.sizeBytes) }}</span>
+    </div>
+    <div class="cma-row">
+      <audio class="cma-player" controls [src]="p.url"></audio>
+      <span class="cma-spacer"></span>
+      <button
+        mat-button
+        type="button"
+        class="cma-discard"
+        [disabled]="busy"
+        (click)="undo()"
+      >
+        Discard
+      </button>
+    </div>
+  </div>
+
+  <div class="cma-recording" *ngIf="recording" role="status">
+    <span class="cma-dot" aria-hidden="true"></span>
+    Recording {{ formatDuration(elapsed) }} / {{ maxMinutes }}:00
+    <span class="cma-spacer"></span>
+    <button
+      mat-raised-button
+      color="warn"
+      type="button"
+      class="cma-stop"
+      (click)="stopRecording()"
+    >
+      <mat-icon>stop</mat-icon> Stop
+    </button>
+  </div>
+
+  <div class="cma-actions" *ngIf="!recording">
+    <input
+      #fileInput
+      type="file"
+      class="cma-file-input"
+      [accept]="accept"
+      (change)="onFileChosen($event)"
+    />
+    <button
+      mat-stroked-button
+      color="primary"
+      type="button"
+      class="cma-choose"
+      [disabled]="locked"
+      [attr.aria-describedby]="rulesId"
+      (click)="fileInput.click()"
+    >
+      <mat-icon>audio_file</mat-icon> Upload {{ name }} audio
+    </button>
+    <button
+      mat-stroked-button
+      color="primary"
+      type="button"
+      class="cma-record"
+      [disabled]="locked || !canRecord"
+      [title]="
+        canRecord ? '' : 'Recording needs HTTPS. Upload an audio file instead.'
+      "
+      [attr.aria-describedby]="rulesId"
+      (click)="startRecording()"
+    >
+      <mat-icon>mic</mat-icon> Record {{ name }} audio
+    </button>
+  </div>
+  <p class="cma-rule" [id]="rulesId" *ngIf="!recording">
+    Optional. MP3, WAV, M4A, WebM or OGG, or record it here: at most
+    {{ maxSizeLabel }} and {{ maxMinutes }} minutes.
+  </p>
+  <p class="cma-rule" *ngIf="checking">Checking the file…</p>
+  <p class="cma-rule" *ngIf="!canRecord && !recording">
+    Recording needs HTTPS. Upload an audio file instead.
+  </p>
+
+  <p class="cma-error" role="alert" *ngIf="error">{{ error }}</p>
+</section>
