@@ -21,15 +21,15 @@
       <button mat-menu-item (click)="show('3')">Sub Service</button>
       <button mat-menu-item (click)="show('12')">Village Master</button>
     </mat-menu>
-    <button
-      mat-button
-      class="top-element"
-      (click)="show('8')"
-      style="cursor: pointer"
-    >
+    <button mat-button [matMenuTriggerFor]="reports" class="top-element">
       Reports
       <span class="caret"></span>
     </button>
+    <mat-menu #reports="matMenu">
+      <button mat-menu-item (click)="show('8')">
+        Inventory User List &amp; Bulk Upload Log
+      </button>
+    </mat-menu>
     <button mat-button [matMenuTriggerFor]="configuration" class="top-element">
       configurations
       <span class="caret"></span>
@@ -58,7 +58,10 @@
         <app-create-sub-service *ngSwitchCase="3"></app-create-sub-service>
         <app-village-master *ngSwitchCase="12"></app-village-master>
         <app-provide-cti-mapping *ngSwitchCase="11"></app-provide-cti-mapping>
-        <p *ngSwitchCase="8">Reports Work In PROGRESS</p>
+        <app-inventory-reports
+          *ngSwitchCase="8"
+          [superAdmin]="true"
+        ></app-inventory-reports>
         <div></div>
       </div>
     </div>
