@@ -96,16 +96,24 @@
 
       <!-- Another language -->
       <ng-container *ngIf="!isSource">
-        <p class="consent-message-error" role="alert" *ngIf="!hasDraft">
+        <p class="consent-message-error" role="alert" *ngIf="!canEditLanguage">
           Save the English message first. {{ currentLanguageName }} is saved
           into the same draft.
         </p>
         <p
+          class="consent-message-hint consent-message-starts-draft"
+          *ngIf="!hasDraft && canEditLanguage"
+        >
+          Saving {{ currentLanguageName }} starts a new draft from the published
+          message, with every language and recording it has. Field staff keep
+          the published one until you publish again.
+        </p>
+        <p
           class="consent-message-error"
           role="alert"
-          *ngIf="hasDraft && messageFailed"
+          *ngIf="canEditLanguage && messageFailed"
         >
-          Could not load the {{ currentLanguageName }} draft.
+          Could not load the {{ currentLanguageName }} message.
           <button
             mat-button
             type="button"
@@ -117,7 +125,7 @@
         </p>
         <p class="consent-message-hint" *ngIf="messageLoading">Loading…</p>
 
-        <ng-container *ngIf="hasDraft && !messageFailed && !messageLoading">
+        <ng-container *ngIf="canEditLanguage && !messageFailed && !messageLoading">
           <p
             class="consent-message-warning"
             role="status"

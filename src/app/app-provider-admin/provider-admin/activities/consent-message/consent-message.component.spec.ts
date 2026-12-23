@@ -516,13 +516,70 @@ describe('ConsentMessageComponent', () => {
   });
 
   describe('another language, special cases', () => {
-    it('asks for the English message first when there is no draft', () => {
-      create([published()], status([], false));
+    it('asks for the English message first when nothing is saved or published', () => {
+      create([], status([], false));
       open('hi');
+      expect(component.canEditLanguage).toBeFalse();
       expect(el().textContent).toContain('Save the English message first');
       expect(component.audioBlockedReason('MESSAGE')).toBe('Save the English message first.');
+      component.text.body = 'संदेश';
       expect(component.canSave).toBeFalse();
       expect(notices.getMessage).not.toHaveBeenCalledWith(12, 'REGISTRATION', 'hi', 'DRAFT');
+    });
+
+    it('edits a language when only English is published: Save starts the draft from it', () => {
+      create([published()], status([], false));
+      open('hi');
+      expect(component.canEditLanguage).toBeTrue();
+      expect(el().querySelector('.consent-message-starts-draft')).not.toBeNull();
+      expect(el().textContent).not.toContain('Save the English message first');
+      expect(notices.getMessage).not.toHaveBeenCalledWith(12, 'REGISTRATION', 'hi', 'PUBLISHED');
+      expect(component.audioBlockedReason('MESSAGE')).toBeNull();
+      component.text.body = 'हम आपकी सहमति मांगते हैं।';
+      component.onAudioChange('MESSAGE', clip());
+      expect(component.canSave).toBeTrue();
+      service.saveNoticeDraft.and.returnValue(of({ statusCode: 200, data: drafted() }));
+      notices.saveLanguage.and.returnValue(of({ statusCode: 200, data: hiMessage() }));
+      component.save();
+      expect(service.saveNoticeDraft).toHaveBeenCalledWith(
+        jasmine.objectContaining({ languageCode: 'en', body: text.body, declaration: text.declaration, savedBy: 'padmin1' }),
+      );
+      const req = notices.saveLanguage.calls.mostRecent().args[0];
+      expect(req.languageCode).toBe('hi');
+      expect(req.text!.body).toBe('हम आपकी सहमति मांगते हैं।');
+      expect(req.audio!.MESSAGE).toBeDefined();
+      expect(component.hasDraft).toBeTrue();
+      expect(dialogs.alert).toHaveBeenCalledWith('Hindi saved in the draft', 'success');
+    });
+
+    it('does not save the language when the draft cannot be started', () => {
+      create([published()], status([], false));
+      open('hi');
+      component.text.body = 'संदेश';
+      service.saveNoticeDraft.and.returnValue(of({ statusCode: 5000, errorMessage: 'Not allowed' }));
+      component.save();
+      expect(notices.saveLanguage).not.toHaveBeenCalled();
+      expect(dialogs.alert).toHaveBeenCalledWith('Not allowed', 'error');
+      expect(component.busy).toBeFalse();
+    });
+
+    it('starts from the published text of a published language when there is no draft', () => {
+      create([published()], status([{ languageCode: 'hi', languageName: 'Hindi', draft: null, published: flags() }], false));
+      notices.getMessage.and.returnValue(of({ statusCode: 200, data: hiMessage({ version: 'PUBLISHED', body: 'पुराना' }) }));
+      open('hi');
+      expect(notices.getMessage).toHaveBeenCalledWith(12, 'REGISTRATION', 'hi', 'PUBLISHED');
+      expect(component.text.body).toBe('पुराना');
+      expect(component.textDirty).toBeFalse();
+      expect(component.canCopyPublished).toBeFalse();
+    });
+
+    it('stops editing when the published text of the language cannot be loaded', () => {
+      create([published()], status([{ languageCode: 'hi', languageName: 'Hindi', draft: null, published: flags() }], false));
+      notices.getMessage.and.returnValue(throwError(() => ({})));
+      open('hi');
+      expect(component.messageFailed).toBeTrue();
+      component.text.body = 'संदेश';
+      expect(component.canSave).toBeFalse();
     });
 
     it('offers a retry when the draft of the language cannot be loaded', () => {
