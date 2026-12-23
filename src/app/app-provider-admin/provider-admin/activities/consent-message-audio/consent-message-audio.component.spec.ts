@@ -213,7 +213,7 @@ describe('ConsentMessageAudioComponent', () => {
       const published = el().querySelector('.cma-published')!;
       expect(published.textContent).toContain('Published');
       expect(published.textContent).toContain('en-message.mp3');
-      expect(published.textContent).toContain('A new draft starts without it');
+      expect(published.textContent).toContain('A new draft keeps it');
       expect(published.querySelector('audio')!.getAttribute('src')).toBe('https://x.org/audio/9/en-message.mp3');
       expect(published.querySelector('.cma-remove')).toBeNull();
       component.savedRef = '11/en-message.mp3';

@@ -427,20 +427,38 @@ export class ConsentMessageComponent implements OnChanges {
     );
   }
 
-  /** No draft: the published recordings of the language, to list and play. Failures only hide them. */
+  /**
+   * No draft: the published message of the language. English shows its recordings (a failure only hides
+   * them); another language also starts from its published text, so a failure stops it from being edited.
+   */
   private loadPublishedRecordings(code: string) {
-    const published =
-      code === SOURCE_LANGUAGE ? !!this.englishEntry?.published : !!this.rowOf(code).published?.hasMessage;
+    const english = code === SOURCE_LANGUAGE;
+    const published = english ? !!this.englishEntry?.published : !!this.rowOf(code).published?.hasMessage;
     if (!published) {
       return;
     }
+    this.messageLoading = !english;
     this.noticeService.getMessage(this.projectId, this.context, code, 'PUBLISHED').subscribe(
       (res: any) => {
-        if (code === this.languageCode && !this.hasDraft && res && res.statusCode === 200 && res.data) {
+        if (code !== this.languageCode || this.hasDraft) {
+          return;
+        }
+        this.messageLoading = false;
+        if (res && res.statusCode === 200 && res.data) {
           this.publishedMessage = res.data;
+          if (!english) {
+            this.setText(languageTextOf(res.data));
+          }
+        } else {
+          this.messageFailed = !english;
         }
       },
-      () => undefined,
+      () => {
+        if (code === this.languageCode && !this.hasDraft) {
+          this.messageLoading = false;
+          this.messageFailed = !english;
+        }
+      },
     );
   }
 
@@ -520,6 +538,14 @@ export class ConsentMessageComponent implements OnChanges {
   /** The English message has a draft, so other languages and recordings can be saved. */
   get hasDraft(): boolean {
     return !!this.status?.draft || !!this.englishEntry?.draft;
+  }
+
+  /**
+   * Another language can be edited: there is a draft, or the published English message can start one.
+   * A new draft copies every published language with its recordings (Consent-API saveDraft).
+   */
+  get canEditLanguage(): boolean {
+    return this.hasDraft || !!this.englishEntry?.published;
   }
 
   private statusOf(code: string) {
@@ -706,7 +732,7 @@ export class ConsentMessageComponent implements OnChanges {
 
   /** A guardian message is required when the English draft has one. */
   get guardianRequired(): boolean {
-    return !!this.englishEntry?.draft?.representativeDeclaration?.trim();
+    return !!this.englishSaved?.representativeDeclaration?.trim();
   }
 
   get textDirty(): boolean {
@@ -833,7 +859,7 @@ export class ConsentMessageComponent implements OnChanges {
       if (this.bodyMissing) {
         return 'Enter the consent message first.';
       }
-    } else if (!this.hasDraft) {
+    } else if (!this.canEditLanguage) {
       return 'Save the English message first.';
     }
     if (this.messageLoading) {
@@ -888,7 +914,7 @@ export class ConsentMessageComponent implements OnChanges {
       const savesText = this.dirty || !this.hasDraft;
       return !(savesText && (this.bodyMissing || !!this.grievanceError));
     }
-    return this.hasDraft && !this.messageFailed && !this.hasTextErrors;
+    return this.canEditLanguage && !this.messageFailed && !this.messageLoading && !this.hasTextErrors;
   }
 
   save() {
@@ -897,8 +923,12 @@ export class ConsentMessageComponent implements OnChanges {
     }
     if (this.isSource) {
       this.saveEnglish();
-    } else {
+    } else if (this.hasDraft) {
       this.sendLanguage(this.text);
+    } else {
+      // Only the English message is published: start a draft from it, unchanged, then save this language.
+      const text = { ...this.text };
+      this.saveEnglishDraft(this.publishedEnglishRequest(), () => this.sendLanguage(text));
     }
   }
 
@@ -908,29 +938,45 @@ export class ConsentMessageComponent implements OnChanges {
       this.sendLanguage(undefined);
       return;
     }
+    this.saveEnglishDraft(this.englishRequest(this.content), () => {
+      this.dirty = false;
+      if (this.audioDirty) {
+        this.sendLanguage(undefined);
+      } else {
+        this.confirmationService.alert('Draft saved', 'success');
+        this.refreshStatus();
+      }
+    });
+  }
+
+  private englishRequest(content: ConsentNoticeContent) {
+    return {
+      ...content,
+      grievanceInfo: grievanceLine(content.grievance) || content.grievanceInfo,
+      projectId: this.projectId,
+      serviceProviderId: this.serviceProviderId,
+      context: this.context,
+      languageCode: SOURCE_LANGUAGE,
+      savedBy: this.userName,
+    };
+  }
+
+  /** The published English message as it is, to start a new draft from it. */
+  private publishedEnglishRequest() {
+    return this.englishRequest(contentOf(this.englishEntry?.published ?? null));
+  }
+
+  /** saveDraft: makes or updates the English draft, then runs {@code next}. */
+  private saveEnglishDraft(request: any, next: () => void) {
     this.busy = true;
     this.consentConfigService
-      .saveNoticeDraft({
-        ...this.content,
-        grievanceInfo: grievanceLine(this.content.grievance) || this.content.grievanceInfo,
-        projectId: this.projectId,
-        serviceProviderId: this.serviceProviderId,
-        context: this.context,
-        languageCode: SOURCE_LANGUAGE,
-        savedBy: this.userName,
-      })
+      .saveNoticeDraft(request)
       .subscribe(
         (res: any) => {
           this.busy = false;
           if (res && res.statusCode === 200 && res.data) {
             this.replace(this.toEntry(res.data));
-            this.dirty = false;
-            if (this.audioDirty) {
-              this.sendLanguage(undefined);
-            } else {
-              this.confirmationService.alert('Draft saved', 'success');
-              this.refreshStatus();
-            }
+            next();
           } else {
             this.confirmationService.alert(errorOf(res, null, 'Could not save the draft'), 'error');
           }
