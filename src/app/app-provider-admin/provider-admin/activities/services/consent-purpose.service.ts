@@ -76,6 +76,19 @@ export interface ActivatePurposeRequest {
   modifiedBy: string;
 }
 
+/** A purpose's name and description in one language; English stays in the purpose itself. */
+export interface PurposeTranslation {
+  languageCode: string;
+  name: string;
+  description?: string;
+}
+
+export interface SavePurposeTranslationsRequest {
+  purposeCode: string;
+  createdBy: string;
+  translations: PurposeTranslation[];
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -99,5 +112,15 @@ export class ConsentPurposeService {
 
   activatePurpose(reqObj: ActivatePurposeRequest): Observable<any> {
     return this.http.post(environment.activateConsentPurpose, reqObj);
+  }
+
+  /** The latest version's translations of a purpose, sorted by language. */
+  getTranslations(purposeCode: string): Observable<any> {
+    return this.http.post(environment.getConsentPurposeTranslations, { purposeCode });
+  }
+
+  /** Saves or replaces the listed languages; languages not sent are kept. */
+  saveTranslations(reqObj: SavePurposeTranslationsRequest): Observable<any> {
+    return this.http.post(environment.saveConsentPurposeTranslations, reqObj);
   }
 }

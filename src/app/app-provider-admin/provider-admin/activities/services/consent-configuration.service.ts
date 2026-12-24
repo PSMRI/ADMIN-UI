@@ -81,10 +81,15 @@ export interface ProjectConsentConfig {
 export interface ConsentConfigMasters {
   modes: { mode: ConsentMode; name: string }[];
   purposes: { purposeCode: string; name: string; isMandatory: boolean }[];
+  /** All 23 languages in display order. */
   languages: {
     languageCode: string;
     languageName: string;
+    nativeName?: string;
+    /** The central notice is published in it; the admin may still choose it when false. */
     hasNotice: boolean;
+    /** English and Hindi: always kept in a project. */
+    mandatory?: boolean;
   }[];
   projects: { projectId: number; version: number }[];
 }
@@ -138,10 +143,6 @@ export interface ConsentNoticePublished extends ConsentNoticeContent {
   version: number;
   publishedBy: string | null;
   publishedAt: string | null;
-  /** Translated by the server from the English message (only English is written by admins). */
-  machineTranslated?: boolean;
-  /** Version of the English message this translation was made from. */
-  sourceVersion?: number | null;
 }
 
 /** One project, context and language; null parts are not written yet. */
@@ -169,7 +170,7 @@ export interface PublishNoticeRequest {
   /** Patients who already consented are asked again on their next visit. */
   requireReconsent: boolean;
   publishedBy: string;
-  /** Languages the server translates the published English message into. */
+  /** Always empty: every language saved in the draft is published with English. */
   translateTo: string[];
 }
 

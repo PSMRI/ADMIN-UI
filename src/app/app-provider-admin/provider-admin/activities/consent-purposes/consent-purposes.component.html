@@ -160,6 +160,16 @@
               >
                 <mat-icon>edit</mat-icon>
               </button>
+              <button
+                mat-icon-button
+                type="button"
+                class="consent-purposes-translate cp-edit"
+                matTooltip="Names in each language"
+                [attr.aria-label]="'Names in each language: ' + p.purposeCode"
+                (click)="startTranslations(p)"
+              >
+                <mat-icon>translate</mat-icon>
+              </button>
             </td>
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
@@ -320,6 +330,84 @@
       </button>
     </div>
   </ng-container>
+
+<!-- Names in each language -->
+<ng-container *ngIf="view === 'translations' && translating">
+  <h5 class="cp-section-title">
+    Names in each language
+    <span class="cp-code">{{ translating.purposeCode }}</span>
+    <span class="cp-version">version {{ translating.version }}</span>
+  </h5>
+  <p class="consent-purposes-note">
+    Patients see the purpose in the language they choose; English is
+    <strong>{{ translating.name }}</strong>. A language left empty shows the
+    English name. Editing the English name or description later means
+    entering these again.
+  </p>
+  <div class="consent-purposes-error cp-banner" role="alert" *ngIf="translationsFailed">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span>The names could not be loaded.</span>
+    <button mat-button color="primary" type="button" class="consent-purposes-translations-retry" (click)="loadTranslations()">
+      Try again
+    </button>
+  </div>
+  <p class="cp-hint" *ngIf="translationsLoading">Loading…</p>
+  <p class="cp-hint" *ngIf="!translationsLoading && !translationsFailed && translationRows.length === 0">
+    The project has no language other than English. Add languages in the
+    Languages tab.
+  </p>
+  <div class="cp-card consent-purposes-translations" *ngIf="translationRows.length > 0">
+    <div class="consent-purposes-translation" *ngFor="let r of translationRows">
+      <div class="cp-label consent-purposes-translation-lang">
+        {{ r.languageName }}
+      </div>
+      <div class="cp-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            class="consent-purposes-translation-name"
+            [attr.lang]="r.languageCode"
+            [attr.aria-label]="'Name in ' + r.languageName"
+            [placeholder]="translating.name"
+            maxlength="200"
+            [(ngModel)]="r.name"
+          />
+        </mat-form-field>
+      </div>
+      <div class="cp-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <textarea
+            matInput
+            rows="1"
+            [attr.lang]="r.languageCode"
+            [attr.aria-label]="'Description in ' + r.languageName"
+            [placeholder]="translating.description || 'Description (optional)'"
+            [(ngModel)]="r.description"
+          ></textarea>
+        </mat-form-field>
+      </div>
+      <p class="consent-purposes-error" role="alert" *ngIf="translationErrorOf(r)">
+        {{ translationErrorOf(r) }}
+      </p>
+    </div>
+  </div>
+  <div class="consent-purposes-actions">
+    <span class="cp-toolbar-spacer"></span>
+    <button mat-stroked-button type="button" class="consent-purposes-cancel" [disabled]="saving" (click)="cancel()">
+      Back
+    </button>
+    <button
+      mat-raised-button
+      color="primary"
+      type="button"
+      class="mat_blue consent-purposes-save-translations cp-primary"
+      [disabled]="!canSaveTranslations"
+      (click)="saveTranslations()"
+    >
+      Save names
+    </button>
+  </div>
+</ng-container>
 </div>
 
 <ng-template #fields let-f let-e="errors" let-edit="edit" let-id="id">

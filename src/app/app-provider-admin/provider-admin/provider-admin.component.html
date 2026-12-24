@@ -70,6 +70,7 @@
         Project Configuration Screen
       </button>
       <button mat-menu-item (click)="show('91')">Consent Configuration</button>
+      <button mat-menu-item (click)="show('105')">Consent Requests</button>
     </mat-menu>
     <mat-menu #FetosenseMaster="matMenu">
       <button mat-menu-item (click)="show('70')">Device ID Master</button>
@@ -344,6 +345,7 @@
         <app-consent-configuration
           *ngSwitchCase="91"
         ></app-consent-configuration>
+        <app-consent-requests *ngSwitchCase="105"></app-consent-requests>
         <app-data-mapping-block-subcenter
           *ngSwitchCase="72"
         ></app-data-mapping-block-subcenter>

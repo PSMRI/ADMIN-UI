@@ -100,4 +100,19 @@ describe('ConsentPurposeService', () => {
     service.activatePurpose(reqObj).subscribe();
     expectPost(environment.activateConsentPurpose, reqObj);
   });
+
+  it('loads the names of a purpose in each language', () => {
+    service.getTranslations('P-TELE').subscribe();
+    expectPost(environment.getConsentPurposeTranslations, { purposeCode: 'P-TELE' });
+  });
+
+  it('saves the names of a purpose in the listed languages', () => {
+    const reqObj = {
+      purposeCode: 'P-TELE',
+      createdBy: 'padmin',
+      translations: [{ languageCode: 'hi', name: 'टेलीमेडिसिन', description: 'दूर से परामर्श' }],
+    };
+    service.saveTranslations(reqObj).subscribe();
+    expectPost(environment.saveConsentPurposeTranslations, reqObj);
+  });
 });

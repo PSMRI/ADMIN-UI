@@ -1,0 +1,377 @@
+<div class="consent-requests">
+  <!-- Header -->
+  <div class="cr-hero">
+    <div class="cr-hero-icon" aria-hidden="true">
+      <mat-icon>gavel</mat-icon>
+    </div>
+    <div class="cr-hero-text">
+      <h4 class="cr-hero-title">Consent requests</h4>
+      <p class="cr-hero-note">
+        Consent withdrawals and data erasure requests from patients, made at
+        the desk or on the consent portal. Decide each one before it is due.
+      </p>
+    </div>
+    <div class="cr-stats" *ngIf="!openReference && !loadFailed">
+      <div class="cr-stat">
+        <span class="cr-stat-value">{{ total }}</span>
+        <span class="cr-stat-label">{{ status ? statusLabel(status) : "All" }}</span>
+      </div>
+      <div class="cr-stat cr-stat-overdue" *ngIf="overdueCount">
+        <span class="cr-stat-value">{{ overdueCount }}</span>
+        <span class="cr-stat-label">Overdue on this page</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Queue -->
+  <ng-container *ngIf="!openReference">
+    <div class="cr-toolbar">
+      <div class="cr-field">
+        <label class="cr-label" for="cr-status">Status</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select
+            id="cr-status"
+            class="consent-requests-status"
+            [(ngModel)]="status"
+            (selectionChange)="applyFilters()"
+          >
+            <mat-option *ngFor="let s of statusFilters" [value]="s.value">
+              {{ s.label }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <span class="cr-spacer"></span>
+      <button
+        mat-stroked-button
+        color="primary"
+        type="button"
+        class="consent-requests-refresh"
+        [disabled]="loading"
+        (click)="load()"
+      >
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+    </div>
+
+    <div class="cr-banner cr-banner-error" role="alert" *ngIf="loadFailed">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>Consent requests could not be loaded.</span>
+      <button
+        mat-button
+        color="primary"
+        type="button"
+        class="consent-requests-retry"
+        (click)="load()"
+      >
+        Try again
+      </button>
+    </div>
+
+    <div class="cr-table-card" *ngIf="!loadFailed">
+      <mat-progress-bar mode="indeterminate" *ngIf="loading"></mat-progress-bar>
+      <div class="table-responsive">
+        <table mat-table [dataSource]="items" class="cr-table">
+          <ng-container matColumnDef="referenceNo">
+            <th mat-header-cell *matHeaderCellDef>Reference</th>
+            <td mat-cell *matCellDef="let r" class="cr-ref">{{ r.referenceNo }}</td>
+          </ng-container>
+          <ng-container matColumnDef="requestType">
+            <th mat-header-cell *matHeaderCellDef>Request</th>
+            <td mat-cell *matCellDef="let r">
+              <div>{{ typeLabel(r.requestType) }}</div>
+              <div class="cr-muted">{{ channelLabel(r.channel) }}</div>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="beneficiary">
+            <th mat-header-cell *matHeaderCellDef>Beneficiary ID</th>
+            <td mat-cell *matCellDef="let r">
+              <div>{{ r.beneficiaryRegId }}</div>
+              <div class="cr-muted" *ngIf="r.serviceLine">{{ r.serviceLine }}</div>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="purposes">
+            <th mat-header-cell *matHeaderCellDef>Purposes</th>
+            <td mat-cell *matCellDef="let r" class="cr-purposes">
+              {{ purposesOf(r.purposeCodes) }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="raisedAt">
+            <th mat-header-cell *matHeaderCellDef>Raised</th>
+            <td mat-cell *matCellDef="let r">{{ r.raisedAt | date: "d MMM y, HH:mm" }}</td>
+          </ng-container>
+          <ng-container matColumnDef="dueAt">
+            <th mat-header-cell *matHeaderCellDef>Due</th>
+            <td mat-cell *matCellDef="let r">
+              {{ r.dueAt | date: "d MMM y" }}
+              <span class="cr-chip cr-chip-overdue" *ngIf="r.overdue">Overdue</span>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let r">
+              <span class="cr-chip" [ngClass]="'cr-chip-' + r.status">
+                {{ statusLabel(r.status) }}
+              </span>
+              <div class="cr-muted" *ngIf="r.decision">{{ decisionLabel(r.decision) }}</div>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="action">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let r">
+              <button
+                mat-stroked-button
+                color="primary"
+                type="button"
+                class="consent-requests-open"
+                (click)="open(r.referenceNo)"
+              >
+                {{ r.status === "CLOSED" ? "View" : "Review" }}
+              </button>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr
+            mat-row
+            *matRowDef="let r; columns: columns"
+            [class.cr-row-overdue]="r.overdue"
+          ></tr>
+        </table>
+      </div>
+      <p class="cr-empty" *ngIf="!loading && items.length === 0">
+        No {{ status ? statusLabel(status).toLowerCase() + " " : "" }}requests.
+      </p>
+      <mat-paginator
+        [length]="total"
+        [pageIndex]="page"
+        [pageSize]="size"
+        [pageSizeOptions]="pageSizes"
+        (page)="onPage($event)"
+        showFirstLastButtons
+      ></mat-paginator>
+    </div>
+  </ng-container>
+
+  <!-- One request -->
+  <ng-container *ngIf="openReference">
+    <button
+      mat-button
+      color="primary"
+      type="button"
+      class="consent-requests-back"
+      [disabled]="busy"
+      (click)="backToList()"
+    >
+      <mat-icon>arrow_back</mat-icon>
+      Back to requests
+    </button>
+
+    <p class="cr-muted" *ngIf="detailLoading">Loading…</p>
+    <div class="cr-banner cr-banner-error" role="alert" *ngIf="detailFailed">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>Request {{ openReference }} could not be loaded.</span>
+      <button
+        mat-button
+        color="primary"
+        type="button"
+        class="consent-requests-detail-retry"
+        (click)="loadDetail()"
+      >
+        Try again
+      </button>
+    </div>
+
+    <ng-container *ngIf="selected as r">
+      <div class="cr-card">
+        <div class="cr-card-head">
+          <div>
+            <h5 class="cr-card-title">{{ typeLabel(r.requestType) }} · {{ r.referenceNo }}</h5>
+            <span class="cr-muted">{{ channelLabel(r.channel) }}</span>
+          </div>
+          <span class="cr-chip" [ngClass]="'cr-chip-' + r.status">{{ statusLabel(r.status) }}</span>
+          <span class="cr-chip cr-chip-overdue" *ngIf="r.overdue">Overdue</span>
+        </div>
+        <dl class="cr-details">
+          <div>
+            <dt>Beneficiary</dt>
+            <dd>
+              {{ r.beneficiaryName || "—" }}
+              <span class="cr-muted">(ID {{ r.beneficiaryRegId }})</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Purposes</dt>
+            <dd>{{ purposesOf(r.purposeCodes) }}</dd>
+          </div>
+          <div>
+            <dt>Service line</dt>
+            <dd>{{ r.serviceLine || "—" }}</dd>
+          </div>
+          <div>
+            <dt>Consent ID</dt>
+            <dd class="cr-ref">{{ r.consentId || "—" }}</dd>
+          </div>
+          <div>
+            <dt>Raised</dt>
+            <dd>{{ r.raisedAt | date: "d MMM y, HH:mm" }}</dd>
+          </div>
+          <div>
+            <dt>Due</dt>
+            <dd>{{ r.dueAt | date: "d MMM y" }}</dd>
+          </div>
+          <div *ngIf="r.requestedBy">
+            <dt>Raised by (user ID)</dt>
+            <dd>{{ r.requestedBy }}</dd>
+          </div>
+          <div class="cr-details-wide" *ngIf="r.remarks">
+            <dt>Remarks</dt>
+            <dd class="cr-text">{{ r.remarks }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Decision taken -->
+      <div class="cr-card" *ngIf="r.decision">
+        <h5 class="cr-card-title">Decision: {{ decisionLabel(r.decision) }}</h5>
+        <dl class="cr-details">
+          <div class="cr-details-wide" *ngIf="r.legalReason">
+            <dt>Legal reason</dt>
+            <dd class="cr-text">{{ r.legalReason }}</dd>
+          </div>
+          <div class="cr-details-wide" *ngIf="r.decisionNote">
+            <dt>Note</dt>
+            <dd class="cr-text">{{ r.decisionNote }}</dd>
+          </div>
+          <div>
+            <dt>Decided</dt>
+            <dd>
+              {{ r.decidedAt | date: "d MMM y, HH:mm" }}
+              <span class="cr-muted" *ngIf="r.decidedBy">(user ID {{ r.decidedBy }})</span>
+            </dd>
+          </div>
+          <ng-container *ngIf="r.completedAt">
+            <div class="cr-details-wide">
+              <dt>What was done</dt>
+              <dd class="cr-text">{{ r.completionNote }}</dd>
+            </div>
+            <div>
+              <dt>Done</dt>
+              <dd>
+                {{ r.completedAt | date: "d MMM y, HH:mm" }}
+                <span class="cr-muted" *ngIf="r.completedBy">(user ID {{ r.completedBy }})</span>
+              </dd>
+            </div>
+          </ng-container>
+        </dl>
+      </div>
+
+      <!-- Decide -->
+      <div class="cr-card consent-requests-decide" *ngIf="canDecide">
+        <h5 class="cr-card-title">Decide</h5>
+        <mat-radio-group
+          class="cr-decisions"
+          aria-label="Decision"
+          [(ngModel)]="decision"
+          [disabled]="busy"
+        >
+          <mat-radio-button
+            *ngFor="let o of decisionOptions"
+            [value]="o.value"
+            class="consent-requests-decision"
+          >
+            {{ o.label }}
+          </mat-radio-button>
+        </mat-radio-group>
+        <p class="cr-hint" *ngIf="decision">{{ decisionHint }}</p>
+
+        <div class="cr-field cr-field-wide" *ngIf="decision === 'KEEP'">
+          <label class="cr-label" for="cr-legal">Legal reason (required)</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <textarea
+              id="cr-legal"
+              matInput
+              class="consent-requests-legal-reason"
+              cdkTextareaAutosize
+              [cdkAutosizeMinRows]="2"
+              [maxlength]="legalReasonMax"
+              [(ngModel)]="legalReason"
+              [disabled]="busy"
+              placeholder="The law or legal claim that requires keeping the data"
+            ></textarea>
+            <mat-hint align="end">{{ legalReason.length }} / {{ legalReasonMax }}</mat-hint>
+          </mat-form-field>
+          <span class="cr-error" *ngIf="legalReasonError && legalReason.length">{{ legalReasonError }}</span>
+        </div>
+
+        <div class="cr-field cr-field-wide" *ngIf="decision">
+          <label class="cr-label" for="cr-note">Note (optional)</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <textarea
+              id="cr-note"
+              matInput
+              class="consent-requests-note"
+              cdkTextareaAutosize
+              [cdkAutosizeMinRows]="2"
+              [maxlength]="noteMax"
+              [(ngModel)]="decisionNote"
+              [disabled]="busy"
+            ></textarea>
+            <mat-hint align="end">{{ decisionNote.length }} / {{ noteMax }}</mat-hint>
+          </mat-form-field>
+        </div>
+
+        <div class="cr-actions">
+          <button
+            mat-raised-button
+            color="primary"
+            type="button"
+            class="mat_blue consent-requests-save-decision"
+            [disabled]="!canSaveDecision"
+            (click)="saveDecision()"
+          >
+            Save decision
+          </button>
+        </div>
+      </div>
+
+      <!-- Mark done -->
+      <div class="cr-card consent-requests-complete" *ngIf="canComplete">
+        <h5 class="cr-card-title">Mark as done</h5>
+        <p class="cr-hint">
+          Once the data is {{ r.decision === "DELETE" ? "deleted" : "anonymised" }},
+          say what was done and close the request.
+        </p>
+        <div class="cr-field cr-field-wide">
+          <label class="cr-label" for="cr-done">What was done (required)</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <textarea
+              id="cr-done"
+              matInput
+              class="consent-requests-completion-note"
+              cdkTextareaAutosize
+              [cdkAutosizeMinRows]="2"
+              [maxlength]="noteMax"
+              [(ngModel)]="completionNote"
+              [disabled]="busy"
+            ></textarea>
+            <mat-hint align="end">{{ completionNote.length }} / {{ noteMax }}</mat-hint>
+          </mat-form-field>
+        </div>
+        <div class="cr-actions">
+          <button
+            mat-raised-button
+            color="primary"
+            type="button"
+            class="mat_blue consent-requests-save-completion"
+            [disabled]="!canSaveCompletion"
+            (click)="saveCompletion()"
+          >
+            Mark as done
+          </button>
+        </div>
+      </div>
+    </ng-container>
+  </ng-container>
+</div>

@@ -243,4 +243,5 @@ describe('ConsentConfigurationService', () => {
       pub.flush({ statusCode: 200, data: {} });
     });
   });
+
 });

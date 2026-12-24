@@ -41,6 +41,7 @@ import {
   PurposeForm,
   purposeRowErrors,
   rulesChanged,
+  translationError,
   toFields,
   withProject,
 } from './consent-purposes.component';
@@ -236,6 +237,8 @@ describe('ConsentPurposesComponent', () => {
       'savePurposes',
       'updatePurpose',
       'activatePurpose',
+      'getTranslations',
+      'saveTranslations',
     ]);
     dialogs = jasmine.createSpyObj('ConfirmationDialogsService', [
       'alert',
@@ -688,6 +691,107 @@ describe('ConsentPurposesComponent', () => {
       component.toggleActive(p, second);
       expect(service.activatePurpose).toHaveBeenCalledTimes(1);
       expect(second.source.checked).toBeFalse();
+    });
+  });
+
+  describe('names in each language', () => {
+    function row(extra: any = {}) {
+      return {
+        languageCode: 'hi',
+        languageName: 'Hindi',
+        name: '',
+        description: '',
+        savedName: '',
+        savedDescription: '',
+        ...extra,
+      };
+    }
+
+    beforeEach(() => {
+      create();
+      component.languages = ['en', 'hi', 'kn'];
+      service.getTranslations.and.returnValue(
+        of(ok([{ languageCode: 'hi', name: 'पंजीकरण', description: 'रिकॉर्ड' }, { languageCode: 'ta', name: 'பதிவு' }])),
+      );
+      component.startTranslations(care());
+      fixture.detectChanges();
+    });
+
+    it('checks each row', () => {
+      expect(translationError(row())).toBeNull();
+      expect(translationError(row({ description: 'x' }))).toBe('Enter the name too');
+      expect(translationError(row({ savedName: 'पुराना' }))).toContain('cannot be cleared');
+      expect(translationError(row({ name: 'x'.repeat(201) }))).toBe('At most 200 characters');
+    });
+
+    it('lists the project languages except English, plus other saved ones', () => {
+      expect(service.getTranslations).toHaveBeenCalledWith(care().purposeCode);
+      expect(component.view).toBe('translations');
+      expect(component.translationRows.map((r) => r.languageCode)).toEqual(['hi', 'kn', 'ta']);
+      expect(component.translationRows[0].name).toBe('पंजीकरण');
+      expect(el().querySelectorAll('.consent-purposes-translation').length).toBe(3);
+      expect(component.dirty).toBeFalse();
+      expect(component.canSaveTranslations).toBeFalse();
+    });
+
+    it('saves only the changed languages, trimmed', () => {
+      component.translationRows[1].name = ' ಪ್ರವೇಶ ';
+      component.translationRows[1].description = ' ';
+      expect(component.dirty).toBeTrue();
+      service.saveTranslations.and.returnValue(
+        of(ok([{ languageCode: 'hi', name: 'पंजीकरण' }, { languageCode: 'kn', name: 'ಪ್ರವೇಶ' }])),
+      );
+      component.saveTranslations();
+      expect(service.saveTranslations).toHaveBeenCalledWith({
+        purposeCode: care().purposeCode,
+        createdBy: 'padmin1',
+        translations: [{ languageCode: 'kn', name: 'ಪ್ರವೇಶ' }],
+      });
+      expect(component.translationRows.find((r) => r.languageCode === 'kn')!.savedName).toBe('ಪ್ರವೇಶ');
+      expect(component.dirty).toBeFalse();
+      expect(dialogs.alert).toHaveBeenCalledWith('Purpose names saved', 'success');
+    });
+
+    it('does not save a row with a description but no name', () => {
+      component.translationRows[1].description = 'only text';
+      expect(component.canSaveTranslations).toBeFalse();
+      component.saveTranslations();
+      expect(service.saveTranslations).not.toHaveBeenCalled();
+    });
+
+    it('shows the server refusal and keeps the edits', () => {
+      component.translationRows[1].name = 'x';
+      service.saveTranslations.and.returnValue(of(refused('Unknown or inactive language kn')));
+      component.saveTranslations();
+      expect(dialogs.alert).toHaveBeenCalledWith('Unknown or inactive language kn', 'error');
+      expect(component.translationRows[1].name).toBe('x');
+      expect(component.saving).toBeFalse();
+    });
+
+    it('offers a retry when the names cannot be loaded', () => {
+      service.getTranslations.and.returnValue(throwError(() => ({})));
+      component.loadTranslations();
+      fixture.detectChanges();
+      expect(component.translationsFailed).toBeTrue();
+      expect(el().querySelector('.consent-purposes-translations-retry')).not.toBeNull();
+    });
+
+    it('asks before leaving unsaved names, and goes back to the list', () => {
+      component.translationRows[0].name = 'बदला';
+      dialogs.confirm.and.returnValue(of(false));
+      component.cancel();
+      expect(component.view).toBe('translations');
+      dialogs.confirm.and.returnValue(of(true));
+      component.cancel();
+      expect(component.view).toBe('list');
+      expect(component.translationRows).toEqual([]);
+    });
+
+    it('opens from the translate button in the list', () => {
+      component.cancel();
+      fixture.detectChanges();
+      (el().querySelector('.consent-purposes-translate') as HTMLButtonElement).click();
+      expect(component.view).toBe('translations');
     });
   });
 });
