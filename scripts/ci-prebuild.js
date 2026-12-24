@@ -42,6 +42,7 @@ const defaultEnvValues = {
   ADMIN_API_BASE: '',
   FHIR_API_BASE: '',
   CONSENT_API_BASE: '',
+  CONSENT_NOTICE_AUDIO_BASE: '',
   SESSION_STORAGE_ENC_KEY:  '',
   SITE_KEY:'',
   CAPTCHA_CHALLENGE_URL:'',

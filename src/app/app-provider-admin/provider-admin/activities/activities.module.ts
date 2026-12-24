@@ -105,8 +105,11 @@ import { ProjectServicelineMappingComponent } from './project-serviceline-mappin
 import { ProjectConfigutationScreenComponent } from './project-configutation-screen/project-configutation-screen.component';
 import { ConsentConfigurationComponent } from './consent-configuration/consent-configuration.component';
 import { ConsentMessageComponent } from './consent-message/consent-message.component';
+import { ConsentMessageAudioComponent } from './consent-message-audio/consent-message-audio.component';
 import { LegacyConsentUploadComponent } from './legacy-consent-upload/legacy-consent-upload.component';
 import { ConsentPurposesComponent } from './consent-purposes/consent-purposes.component';
+import { ConsentLanguagesComponent } from './consent-languages/consent-languages.component';
+import { ConsentRequestsComponent } from './consent-requests/consent-requests.component';
 import { ProjectConfigurationService } from './services/project-configuration-service';
 import { AddFieldsToProjectComponent } from './add-fields-to-project/add-fields-to-project.component';
 import { AddFieldsService } from './services/add-fields-service';
@@ -177,8 +180,11 @@ import { NikshayBeneficiaryListService } from './services/nikshay-beneficiary-li
     ProjectConfigutationScreenComponent,
     ConsentConfigurationComponent,
     ConsentMessageComponent,
+    ConsentMessageAudioComponent,
     LegacyConsentUploadComponent,
     ConsentPurposesComponent,
+    ConsentRequestsComponent,
+    ConsentLanguagesComponent,
     AddFieldsToProjectComponent,
     EmployeeMasterBulkUploadComponent,
     AshaSsdSyncComponent,
@@ -288,6 +294,7 @@ import { NikshayBeneficiaryListService } from './services/nikshay-beneficiary-li
     ProjectServicelineMappingComponent,
     ProjectConfigutationScreenComponent,
     ConsentConfigurationComponent,
+    ConsentRequestsComponent,
     AddFieldsToProjectComponent,
     LinkExistingFacilityComponent,
     NikshayDeviceMasterComponent,

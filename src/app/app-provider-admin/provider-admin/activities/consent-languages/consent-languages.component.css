@@ -1,0 +1,65 @@
+.consent-languages {
+  padding: 16px 0;
+}
+
+.consent-languages-intro,
+.consent-languages-hint {
+  margin: 0 0 12px;
+  color: #616161;
+}
+
+.consent-languages-next {
+  margin-top: 16px;
+}
+
+.consent-languages-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.consent-languages-search {
+  width: 260px;
+}
+
+.consent-languages-count {
+  color: #37474f;
+  font-weight: 500;
+}
+
+.consent-languages-spacer {
+  flex: 1;
+}
+
+.consent-languages-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.consent-languages-option {
+  padding: 4px 8px;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+}
+
+.consent-languages-option-on {
+  border-color: #90caf9;
+  background-color: #f3f8fe;
+}
+
+.consent-languages-native {
+  margin-left: 6px;
+  color: #616161;
+}
+
+.consent-languages-required {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background-color: #eceff1;
+  color: #37474f;
+  font-size: 12px;
+}

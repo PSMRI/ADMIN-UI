@@ -36,6 +36,12 @@ import {
   SaveConsentConfigRequest,
 } from '../services/consent-configuration.service';
 import { ProjectMasterService } from '../services/project-master-service.service';
+import {
+  ConsentLanguage,
+  languageName,
+  MANDATORY_LANGUAGES,
+  withMandatoryLanguages,
+} from '../services/consent-languages';
 import { ConsentMessageComponent } from '../consent-message/consent-message.component';
 import { ConsentPurposesComponent } from '../consent-purposes/consent-purposes.component';
 
@@ -77,6 +83,7 @@ export class ConsentConfigurationComponent implements OnInit {
     'consent',
     'mandatory',
     'modes',
+    'languages',
     'version',
     'savedBy',
     'edit',
@@ -96,12 +103,16 @@ export class ConsentConfigurationComponent implements OnInit {
   project: any;
   selectedProject: any = null;
   masters: ConsentConfigMasters | null = null;
+  /** The 23 languages from masters, for the Languages tab; empty until masters loads. */
+  languageOptions: ConsentLanguage[] = [];
   loaded: ProjectConsentConfig | null = null;
 
   enabled = true;
   mandatory = true;
   defaultMode: ConsentMode | null = null;
   rows: ModeRow[] = [];
+  /** Languages field staff can show the message in; English and Hindi always included. */
+  languages: string[] = withMandatoryLanguages([]);
   dirty = false;
   saving = false;
 
@@ -142,7 +153,8 @@ export class ConsentConfigurationComponent implements OnInit {
     this.dataSource.data = this.mappings.filter(
       (m) =>
         m.projectName.toLowerCase().includes(text) ||
-        this.modeNames(m).toLowerCase().includes(text),
+        this.modeNames(m).toLowerCase().includes(text) ||
+        this.languageNames(m).toLowerCase().includes(text),
     );
   }
 
@@ -165,6 +177,17 @@ export class ConsentConfigurationComponent implements OnInit {
         m.mode === context.defaultMode ? `${m.name} (default)` : m.name,
       );
     return names.length > 0 ? names.join(', ') : '-';
+  }
+
+  /** The configured languages of a mapping, English and Hindi first. */
+  languageNames(mapping: ProjectConsentConfig): string {
+    const context = mapping?.registration;
+    if (!context || !context.enabled) {
+      return '-';
+    }
+    return withMandatoryLanguages(context.languages)
+      .map((code) => this.languageOptions.find((l) => l.code === code)?.name || languageName(code))
+      .join(', ');
   }
 
   /** Display name of a mode: the master's name, else a built-in label; none for an unknown mode. */
@@ -223,6 +246,7 @@ export class ConsentConfigurationComponent implements OnInit {
     this.selectedProject = null;
     this.loaded = null;
     this.rows = [];
+    this.languages = withMandatoryLanguages([]);
     this.dirty = false;
   }
 
@@ -256,6 +280,12 @@ export class ConsentConfigurationComponent implements OnInit {
       (res: any) => {
         if (res && res.statusCode === 200) {
           this.masters = res.data;
+          this.languageOptions = (res.data?.languages || []).map((l: any) => ({
+            code: l.languageCode,
+            name: l.languageName || l.languageCode,
+            nativeName: l.nativeName || '',
+            mandatory: l.mandatory ?? MANDATORY_LANGUAGES.includes(l.languageCode),
+          }));
           // The project may have loaded first, with only the fallback names.
           if (this.loaded && !this.dirty) {
             this.apply(this.loaded);
@@ -337,6 +367,7 @@ export class ConsentConfigurationComponent implements OnInit {
         settings: found ? { ...found.settings } : {},
       };
     });
+    this.languages = withMandatoryLanguages(context.languages);
     this.dirty = false;
   }
 
@@ -356,6 +387,11 @@ export class ConsentConfigurationComponent implements OnInit {
 
   toggleMode(row: ModeRow, checked: boolean) {
     row.ticked = checked;
+    this.markDirty();
+  }
+
+  onLanguagesChange(codes: string[]) {
+    this.languages = withMandatoryLanguages(codes);
     this.markDirty();
   }
 
@@ -405,10 +441,10 @@ export class ConsentConfigurationComponent implements OnInit {
         settings: { ...r.settings },
       })),
       defaultMode: this.tickedRows.length > 0 ? this.effectiveDefault : null,
-      // purposes, languages and guardian go back as the server sent them. saveConfig requires all
-      // three, and a project never saved may come back without them, so missing ones are filled.
+      // purposes and guardian go back as the server sent them. saveConfig requires both, and a
+      // project never saved may come back without them, so missing ones are filled.
       purposes: previous.purposes ?? this.defaultPurposes(),
-      languages: previous.languages ?? this.defaultLanguages(),
+      languages: [...this.languages],
       guardian: previous.guardian ?? {
         enabled: true,
         ageThreshold: GUARDIAN_AGE,
@@ -426,12 +462,6 @@ export class ConsentConfigurationComponent implements OnInit {
     }));
   }
 
-  /** Languages with a published notice; the server refuses any other language. */
-  private defaultLanguages(): string[] {
-    return (this.masters?.languages || [])
-      .filter((l) => l.hasNotice !== false)
-      .map((l) => l.languageCode);
-  }
 
   save() {
     if (!this.canSave) {
