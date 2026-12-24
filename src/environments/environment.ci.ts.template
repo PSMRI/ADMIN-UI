@@ -545,6 +545,11 @@ export const environment = {
   // Where Consent-API serves notice recordings (its NOTICE_AUDIO_BASE_URL); Admin-UI plays saved
   // recordings from it. Empty: recordings are listed by name only.
   consentNoticeAudioBaseUrl: '<%= CONSENT_NOTICE_AUDIO_BASE %>',
+  // Consent review queue: withdrawal reviews and erasure requests (Common-API, forwarded to Consent-API).
+  listConsentRightsRequests: `${commonBaseURL}customization/consent/rights/list`,
+  getConsentRightsRequest: `${commonBaseURL}customization/consent/rights/get`,
+  decideConsentRightsRequest: `${commonBaseURL}customization/consent/rights/decide`,
+  completeConsentRightsRequest: `${commonBaseURL}customization/consent/rights/complete`,
   getBenIdForhealthID: `${fhirBaseUrl}healthID/getBenIdForhealthID`,
 
 //ABDM Facility

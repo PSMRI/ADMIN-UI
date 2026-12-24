@@ -107,6 +107,7 @@ import { ConsentMessageAudioComponent } from './consent-message-audio/consent-me
 import { LegacyConsentUploadComponent } from './legacy-consent-upload/legacy-consent-upload.component';
 import { ConsentPurposesComponent } from './consent-purposes/consent-purposes.component';
 import { ConsentLanguagesComponent } from './consent-languages/consent-languages.component';
+import { ConsentRequestsComponent } from './consent-requests/consent-requests.component';
 import { ProjectConfigurationService } from './services/project-configuration-service';
 import { AddFieldsToProjectComponent } from './add-fields-to-project/add-fields-to-project.component';
 import { AddFieldsService } from './services/add-fields-service';
@@ -180,6 +181,7 @@ import { NikshayBeneficiaryListService } from './services/nikshay-beneficiary-li
     ConsentMessageAudioComponent,
     LegacyConsentUploadComponent,
     ConsentPurposesComponent,
+    ConsentRequestsComponent,
     ConsentLanguagesComponent,
     AddFieldsToProjectComponent,
     EmployeeMasterBulkUploadComponent,
@@ -288,6 +290,7 @@ import { NikshayBeneficiaryListService } from './services/nikshay-beneficiary-li
     ProjectServicelineMappingComponent,
     ProjectConfigutationScreenComponent,
     ConsentConfigurationComponent,
+    ConsentRequestsComponent,
     AddFieldsToProjectComponent,
     LinkExistingFacilityComponent,
     NikshayDeviceMasterComponent,
