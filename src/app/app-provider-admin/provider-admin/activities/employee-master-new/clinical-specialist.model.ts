@@ -27,12 +27,50 @@
  */
 export const MCI_NMC_PATTERN = /^[A-Za-z0-9]+([/-][A-Za-z0-9]+)*[/-]?$/;
 
-/** Specialist types for the dropdown, as the backend defines them. */
+/** Specialisations for the dropdown; the label is what gets saved. */
 export const SPECIALIST_TYPES: { code: string; label: string }[] = [
-  { code: 'MEDICAL_OFFICER', label: 'Medical Officer' },
-  { code: 'CHEST_PHYSICIAN', label: 'Chest Physician' },
-  { code: 'RADIOLOGIST', label: 'Radiologist' },
-  { code: 'OTHER', label: 'Other' },
+  {
+    code: 'PULMONOLOGY_PULMONARY_OR_RESPIRATORY_MEDICINE',
+    label: 'Pulmonology/ Pulmonary or Respiratory Medicine',
+  },
+  { code: 'TB_CHEST_DISEASES', label: 'TB & Chest Diseases' },
+  { code: 'RADIOLOGY_RADIO_DIAGNOSIS', label: 'Radiology/ Radio-Diagnosis' },
+  { code: 'INTERVENTIONAL_PULMONOLOGY', label: 'Interventional Pulmonology' },
+  { code: 'GENERAL_MEDICINE', label: 'General Medicine' },
+  { code: 'PAEDIATRICS', label: 'Paediatrics' },
+  { code: 'ANAESTHESIOLOGY', label: 'Anaesthesiology' },
+  { code: 'EMERGENCY_MEDICINE', label: 'Emergency Medicine' },
+  { code: 'FAMILY_MEDICINE', label: 'Family Medicine' },
+  { code: 'TRANSFUSION_MEDICINE', label: 'Transfusion Medicine' },
+  { code: 'CRITICAL_CARE_ICU_MEDICINE', label: 'Critical Care / ICU Medicine' },
+  { code: 'GENERAL_SURGERY', label: 'General Surgery' },
+  { code: 'ENT', label: 'ENT' },
+  { code: 'OBSTETRICS_GYNAECOLOGY', label: 'Obstetrics & Gynaecology' },
+  {
+    code: 'COMMUNITY_MEDICINE_SOCIAL_PREVENTIVE_MEDICINE',
+    label: 'Community Medicine/ Social & Preventive Medicine',
+  },
+  { code: 'HOSPITAL_ADMINISTRATION', label: 'Hospital Administration' },
+  { code: 'PALLIATIVE_MEDICINE', label: 'Palliative Medicine' },
+  { code: 'PATHOLOGY', label: 'Pathology' },
+  { code: 'MICROBIOLOGY', label: 'Microbiology' },
+  { code: 'PHARMACOLOGY', label: 'Pharmacology' },
+  {
+    code: 'FORENSIC_MEDICINE_TOXICOLOGY',
+    label: 'Forensic Medicine & Toxicology',
+  },
+  { code: 'ANATOMY', label: 'Anatomy' },
+  { code: 'PHYSIOLOGY', label: 'Physiology' },
+  { code: 'BIOCHEMISTRY', label: 'Biochemistry' },
+  { code: 'ORTHOPAEDICS', label: 'Orthopaedics' },
+  { code: 'OPHTHALMOLOGY', label: 'Ophthalmology' },
+  { code: 'DERMATOLOGY_DVL', label: 'Dermatology (DVL)' },
+  { code: 'NUCLEAR_MEDICINE', label: 'Nuclear Medicine' },
+  {
+    code: 'PHYSICAL_MEDICINE_REHABILITATION_PMR',
+    label: 'Physical Medicine & Rehabilitation (PMR)',
+  },
+  { code: 'OTHER_SPECIALIZATION', label: 'Other Specialization' },
 ];
 
 /** A camp: an MMU van from stoptb/team/vans, or one saved on a mapping. */
