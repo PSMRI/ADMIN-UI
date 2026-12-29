@@ -71,6 +71,14 @@
       </button>
       <button mat-menu-item (click)="show('91')">Consent Configuration</button>
       <button mat-menu-item (click)="show('120')">Consent Requests</button>
+      <ng-container *ngIf="isDpo">
+        <button mat-menu-item (click)="show('121')">
+          Consent Audit Log Check
+        </button>
+        <button mat-menu-item (click)="show('122')">
+          Consent Records Export
+        </button>
+      </ng-container>
     </mat-menu>
     <mat-menu #FetosenseMaster="matMenu">
       <button mat-menu-item (click)="show('70')">Device ID Master</button>
@@ -346,6 +354,12 @@
           *ngSwitchCase="91"
         ></app-consent-configuration>
         <app-consent-requests *ngSwitchCase="120"></app-consent-requests>
+        <ng-container *ngIf="isDpo">
+          <app-consent-audit-check
+            *ngSwitchCase="121"
+          ></app-consent-audit-check>
+          <app-consent-export *ngSwitchCase="122"></app-consent-export>
+        </ng-container>
         <app-data-mapping-block-subcenter
           *ngSwitchCase="72"
         ></app-data-mapping-block-subcenter>

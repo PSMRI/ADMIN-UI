@@ -553,6 +553,9 @@ export const environment = {
   getConsentRightsRequest: `${commonBaseURL}customization/consent/rights/get`,
   decideConsentRightsRequest: `${commonBaseURL}customization/consent/rights/decide`,
   completeConsentRightsRequest: `${commonBaseURL}customization/consent/rights/complete`,
+  // DPO consent audit tools
+  checkConsentAuditIntegrity: `${commonBaseURL}customization/consent/dpo/integrity`,
+  exportConsentRecords: `${commonBaseURL}customization/consent/dpo/export`,
   getBenIdForhealthID: `${fhirBaseUrl}healthID/getBenIdForhealthID`,
 
   //ABDM Facility

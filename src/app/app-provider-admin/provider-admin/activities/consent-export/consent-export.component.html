@@ -1,0 +1,130 @@
+<div class="consent-audit">
+  <div class="ca-hero">
+    <div class="ca-hero-icon" aria-hidden="true">
+      <mat-icon>folder_shared</mat-icon>
+    </div>
+    <div class="ca-hero-text">
+      <h4 class="ca-hero-title">Consent records export</h4>
+      <p class="ca-hero-note">
+        One patient's consents, proofs and audit entries, for an audit or a
+        regulator request. Every export is recorded in the audit log.
+      </p>
+    </div>
+  </div>
+
+  <form class="ca-toolbar" (ngSubmit)="run()">
+    <div class="ca-field">
+      <label class="ca-label" for="ca-patient">Patient ID</label>
+      <input
+        id="ca-patient"
+        name="patientId"
+        class="ca-input consent-export-id"
+        inputmode="numeric"
+        autocomplete="off"
+        maxlength="16"
+        aria-describedby="ca-patient-hint"
+        [(ngModel)]="patientId"
+        (ngModelChange)="onIdChange()"
+        [disabled]="running"
+      />
+    </div>
+    <button
+      mat-raised-button
+      color="primary"
+      type="submit"
+      class="mat_blue consent-export-run"
+      [disabled]="running || beneficiaryRegId === null"
+    >
+      {{ running ? "Exporting…" : "Export records" }}
+    </button>
+  </form>
+  <p class="ca-error consent-export-id-error" role="alert" *ngIf="idError">
+    {{ idError }}
+  </p>
+  <p class="ca-hint" id="ca-patient-hint">
+    Use the beneficiary registration ID, shown as Beneficiary ID on the Consent
+    Requests screen.
+  </p>
+
+  <mat-progress-bar mode="indeterminate" *ngIf="running"></mat-progress-bar>
+
+  <div class="ca-banner ca-banner-error" role="alert" *ngIf="error">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span class="consent-export-error">{{ error }}</span>
+  </div>
+
+  <ng-container *ngIf="result as r">
+    <div
+      class="ca-banner ca-banner-error consent-export-warning"
+      role="alert"
+      *ngIf="!r.integrity.intact"
+    >
+      <mat-icon aria-hidden="true">warning</mat-icon>
+      <span>
+        Warning: this patient's audit entries were changed or removed. Do not
+        rely on these records before this is investigated.
+      </span>
+    </div>
+
+    <div class="ca-card">
+      <div class="ca-card-body">
+        <h5 class="ca-card-title">
+          Records of patient {{ r.beneficiaryRegId }}
+        </h5>
+        <p class="ca-hint consent-export-empty" *ngIf="empty">
+          Nothing is on record for this patient. Check that the ID is right.
+        </p>
+        <dl class="ca-details">
+          <div>
+            <dt>Current consents</dt>
+            <dd>{{ r.consents.current.length }}</dd>
+          </div>
+          <div>
+            <dt>Consent events</dt>
+            <dd>{{ r.consents.history.length }}</dd>
+          </div>
+          <div>
+            <dt>Proofs</dt>
+            <dd>{{ r.proofs.length }}</dd>
+          </div>
+          <div>
+            <dt>Audit entries</dt>
+            <dd>{{ r.auditEntries.length }}</dd>
+          </div>
+          <div>
+            <dt>Generated</dt>
+            <dd>{{ r.generatedAt | date: "d MMM y, HH:mm:ss" }}</dd>
+          </div>
+        </dl>
+        <div class="ca-actions">
+          <button
+            mat-stroked-button
+            color="primary"
+            type="button"
+            class="consent-export-excel"
+            (click)="downloadExcel()"
+          >
+            <mat-icon>download</mat-icon>
+            Download Excel
+          </button>
+          <button
+            mat-stroked-button
+            color="primary"
+            type="button"
+            class="consent-export-json"
+            (click)="downloadJson()"
+          >
+            <mat-icon>download</mat-icon>
+            Download JSON
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <app-audit-integrity-result
+      *ngIf="r.auditEntries.length || !r.integrity.intact"
+      [result]="r.integrity"
+      intactText="Audit entries of this patient intact"
+    ></app-audit-integrity-result>
+  </ng-container>
+</div>
