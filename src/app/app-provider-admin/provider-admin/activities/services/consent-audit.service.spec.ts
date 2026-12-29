@@ -53,27 +53,26 @@ describe('ConsentAuditService', () => {
 
   afterEach(() => http.verify());
 
-  it('knows a DPO by any of the roles in any service line, whatever the case', () => {
-    privileges = JSON.stringify([
-      { serviceName: '104', roles: [{ RoleName: 'ProviderAdmin' }] },
-      {
-        serviceName: 'MMU',
-        roles: [{ RoleName: 'ProviderAdmin' }, { RoleName: ' Dpo ' }],
-      },
-    ]);
-    expect(service.isDpo()).toBeTrue();
+  it('allows a DPO or a provider admin in any service line, whatever the case', () => {
+    [' Dpo ', 'ProviderAdmin'].forEach((RoleName) => {
+      privileges = JSON.stringify([
+        { serviceName: '104', roles: [{ RoleName: 'Nurse' }] },
+        { serviceName: 'MMU', roles: [{ RoleName: 'Nurse' }, { RoleName }] },
+      ]);
+      expect(service.canUseAuditTools()).withContext(RoleName).toBeTrue();
+    });
   });
 
-  it('takes nobody else for a DPO', () => {
+  it('allows nobody else', () => {
     [
       null,
       'not json',
       '{}',
       '[]',
-      JSON.stringify([{ roles: [{ RoleName: 'ProviderAdmin' }, {}] }, {}]),
+      JSON.stringify([{ roles: [{ RoleName: 'Nurse' }, {}] }, {}]),
     ].forEach((value) => {
       privileges = value;
-      expect(service.isDpo()).withContext(String(value)).toBeFalse();
+      expect(service.canUseAuditTools()).withContext(String(value)).toBeFalse();
     });
   });
 

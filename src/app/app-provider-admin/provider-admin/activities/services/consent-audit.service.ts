@@ -26,13 +26,13 @@ import { Observable, finalize, shareReplay } from 'rxjs';
 import { environment } from 'src/environments/environment';
 
 /**
- * Consent audit tools of the Data Protection Officer (Common-API customization/consent/dpo/*,
- * forwarded to Consent-API). Common-API refuses anyone without a DPO role; the menu only hides
+ * Consent audit tools of the Data Protection Officer and provider admins (Common-API customization/consent/dpo/*,
+ * forwarded to Consent-API). Common-API refuses anyone without one of these roles; the menu only hides
  * the screens from them.
  */
 
 /** Role names in lower case. Keep the same as consent.dpo.role-names on Common-API. */
-export const DPO_ROLE_NAMES = ['dpo'];
+export const AUDIT_ROLE_NAMES = ['dpo', 'provideradmin'];
 
 export type AuditProblemType = 'CONTENT_CHANGED' | 'PREDECESSOR_MISSING';
 
@@ -141,15 +141,15 @@ export class ConsentAuditService {
     private sessionstorage: SessionStorageService,
   ) {}
 
-  /** True when the logged-in user holds a DPO role in any of their service lines. */
-  isDpo(): boolean {
+  /** True when the logged-in user may use the audit tools, by a role in any of their service lines. */
+  canUseAuditTools(): boolean {
     try {
       const services = JSON.parse(
         this.sessionstorage.getItem('userPriveliges') || '[]',
       );
       return services.some((service: any) =>
         (service?.roles || []).some((role: any) =>
-          DPO_ROLE_NAMES.includes(
+          AUDIT_ROLE_NAMES.includes(
             String(role?.RoleName ?? '')
               .trim()
               .toLowerCase(),

@@ -104,7 +104,7 @@ describe('ConsentAuditCheckComponent', () => {
     expect(button().disabled).toBeFalse();
   });
 
-  it('lists the problems in plain language and says when there are more', () => {
+  it('groups the problems in plain language and says when there are more', () => {
     create();
     answer({
       statusCode: 200,
@@ -115,7 +115,10 @@ describe('ConsentAuditCheckComponent', () => {
         checkedAt: '2026-12-29T10:15:31.204Z',
         problems: [
           { entryId: 8812, chain: 'CENTRAL', problem: 'CONTENT_CHANGED' },
-          { entryId: 8813, chain: 'VAN:4', problem: 'PREDECESSOR_MISSING' },
+          { entryId: 8813, chain: 'CENTRAL', problem: 'CONTENT_CHANGED' },
+          { entryId: 8814, chain: 'CENTRAL', problem: 'CONTENT_CHANGED' },
+          { entryId: 8820, chain: 'CENTRAL', problem: 'CONTENT_CHANGED' },
+          { entryId: 12, chain: 'VAN:4', problem: 'PREDECESSOR_MISSING' },
         ],
         problemsTruncated: true,
       },
@@ -127,11 +130,16 @@ describe('ConsentAuditCheckComponent', () => {
       Array.from(r.querySelectorAll('td')).map((c) => c.textContent?.trim()),
     );
     expect(rows).toEqual([
-      ['8812', 'CENTRAL', 'The entry was edited'],
-      ['8813', 'VAN:4', 'An earlier entry was removed or rewritten'],
+      [
+        'The entry does not match its original record',
+        'Central',
+        '4',
+        '8812–8814, 8820',
+      ],
+      ['An earlier entry was removed or rewritten', 'Van 4', '1', '12'],
     ]);
     expect(text()).toContain(
-      'More than 100 problems; only the first 100 are shown',
+      'More than 100 problems; only the first 100 are counted here',
     );
   });
 

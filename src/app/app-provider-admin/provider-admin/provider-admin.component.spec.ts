@@ -42,10 +42,10 @@ describe('ProviderAdminComponent', () => {
     getCommitDetails: (_url: string) => of({ version: '1.0.0' }),
   };
 
-  let isDpo = false;
+  let canUseAuditTools = false;
 
   beforeEach(waitForAsync(() => {
-    isDpo = false;
+    canUseAuditTools = false;
     TestBed.configureTestingModule({
       declarations: [ProviderAdminComponent],
       schemas: [NO_ERRORS_SCHEMA],
@@ -56,7 +56,10 @@ describe('ProviderAdminComponent', () => {
           useValue: fakeConfirmationDialogsService,
         },
         { provide: HttpServices, useValue: fakeHttpServices },
-        { provide: ConsentAuditService, useValue: { isDpo: () => isDpo } },
+        {
+          provide: ConsentAuditService,
+          useValue: { canUseAuditTools: () => canUseAuditTools },
+        },
       ],
     }).compileComponents();
   }));
@@ -71,7 +74,7 @@ describe('ProviderAdminComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('opens the consent audit screens for a DPO only', () => {
+  it('opens the consent audit screens only for users who may use them', () => {
     const screens = () => {
       const page: HTMLElement = fixture.nativeElement;
       return ['app-consent-audit-check', 'app-consent-export'].map(
@@ -82,7 +85,7 @@ describe('ProviderAdminComponent', () => {
     fixture.detectChanges();
     expect(screens()).toEqual([false, false]);
 
-    isDpo = true;
+    canUseAuditTools = true;
     component.ngOnInit();
     fixture.detectChanges();
     expect(screens()).toEqual([true, false]);

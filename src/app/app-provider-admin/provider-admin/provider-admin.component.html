@@ -71,7 +71,7 @@
       </button>
       <button mat-menu-item (click)="show('91')">Consent Configuration</button>
       <button mat-menu-item (click)="show('120')">Consent Requests</button>
-      <ng-container *ngIf="isDpo">
+      <ng-container *ngIf="canUseAuditTools">
         <button mat-menu-item (click)="show('121')">
           Consent Audit Log Check
         </button>
@@ -354,7 +354,7 @@
           *ngSwitchCase="91"
         ></app-consent-configuration>
         <app-consent-requests *ngSwitchCase="120"></app-consent-requests>
-        <ng-container *ngIf="isDpo">
+        <ng-container *ngIf="canUseAuditTools">
           <app-consent-audit-check
             *ngSwitchCase="121"
           ></app-consent-audit-check>

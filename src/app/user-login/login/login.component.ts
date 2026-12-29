@@ -394,17 +394,10 @@ export class loginContentClassComponent implements OnInit, OnDestroy {
           (err) => console.log('error in fetching service provider ID', err),
         );
       // this.router.navigate(['/MultiRoleScreenComponent']);
-      for (let i = 0; i < response.data.Previlege.length; i++) {
-        // for (let j = 0; j < response.Previlege[i].Role.length; j++) {
-        if (response.data.Previlege[i].Role === 'ProviderAdmin') {
-          // this.router.navigate(['/MultiRoleScreenComponent']);
-          this.sessionstorage.setItem('role', 'PROVIDERADMIN');
-          console.log('VALUE SET HOGAYI');
-        } else {
-          this.sessionstorage.setItem('role', '');
-        }
-        // }
-      }
+      this.sessionstorage.setItem(
+        'role',
+        this.isProviderAdmin(response.data) ? 'PROVIDERADMIN' : '',
+      );
 
       setTimeout(() => {
         if (
@@ -438,6 +431,24 @@ export class loginContentClassComponent implements OnInit, OnDestroy {
       }
     }
   }
+
+  /**
+   * True when ProviderAdmin is any of the user's roles. Previlege carries one role only, so the full
+   * list in previlegeObj is checked too.
+   */
+  private isProviderAdmin(user: any): boolean {
+    return (
+      (user.Previlege || []).some(
+        (service: any) => service?.Role === 'ProviderAdmin',
+      ) ||
+      (user.previlegeObj || []).some((service: any) =>
+        (service?.roles || []).some(
+          (role: any) => role?.RoleName === 'ProviderAdmin',
+        ),
+      )
+    );
+  }
+
   errorCallback(error: any) {
     if (error.status) {
       this.loginResult = error.errorMessage;

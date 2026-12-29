@@ -217,7 +217,9 @@ describe('ConsentExportComponent', () => {
       }),
     });
     expect(find('.consent-export-warning')).toBeTruthy();
-    expect(el().textContent).toContain('The entry was edited');
+    expect(el().textContent).toContain(
+      'The entry does not match its original record',
+    );
   });
 
   it('accepts a patient with nothing on record, and says so', () => {
@@ -242,11 +244,10 @@ describe('ConsentExportComponent', () => {
   it('shows the reason of a refusal', () => {
     runWith({
       statusCode: 5000,
-      errorMessage:
-        'Only the Data Protection Officer can use the consent audit tools',
+      errorMessage: 'You do not have access to the consent audit tools',
     });
     expect(find('.consent-export-error').textContent).toContain(
-      'Only the Data Protection Officer',
+      'You do not have access',
     );
     expect(find('.consent-export-json')).toBeNull();
   });
@@ -303,7 +304,9 @@ describe('Consent export workbook', () => {
     };
     const book = reopen(data);
     const [problem] = XLSX.utils.sheet_to_json<any>(book.Sheets['Problems']);
-    expect(problem['Problem']).toBe('The entry was edited');
+    expect(problem['Problem']).toBe(
+      'The entry does not match its original record',
+    );
     const [entry] = XLSX.utils.sheet_to_json<any>(book.Sheets['Audit entries']);
     expect(entry['Purpose'].length).toBe(32767);
     expect(entry['Purpose']).toContain('see the JSON file');
