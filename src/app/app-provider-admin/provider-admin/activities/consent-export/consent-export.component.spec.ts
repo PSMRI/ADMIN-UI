@@ -143,8 +143,16 @@ describe('ConsentExportComponent', () => {
     fixture.detectChanges();
   }
 
+  function choose(reason: string) {
+    const select = find('.consent-export-reason') as HTMLSelectElement;
+    select.value = reason;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
   function runWith(res: any) {
     type('123456');
+    choose('AUDIT');
     runButton().click();
     response.next(res);
     fixture.detectChanges();
@@ -179,16 +187,30 @@ describe('ConsentExportComponent', () => {
     component.run();
     expect(exportPatient).not.toHaveBeenCalled();
     type(' 123456 ');
+    choose('AUDIT');
     expect(runButton().disabled).toBeFalse();
+  });
+
+  it('needs a reason, chosen again for another patient', () => {
+    type('123456');
+    expect(runButton().disabled).toBeTrue();
+    component.run();
+    expect(exportPatient).not.toHaveBeenCalled();
+    choose('COMPLAINT');
+    expect(runButton().disabled).toBeFalse();
+    type('99');
+    expect(component.reason).toBe('');
+    expect(runButton().disabled).toBeTrue();
   });
 
   it('exports once per click', () => {
     type('123456');
+    choose('AUDIT');
     runButton().click();
     component.run();
     fixture.detectChanges();
     expect(runButton().disabled).toBeTrue();
-    expect(exportPatient).toHaveBeenCalledOnceWith(7, 123456);
+    expect(exportPatient).toHaveBeenCalledOnceWith(7, 123456, 'AUDIT');
   });
 
   it('offers both downloads from the one export', () => {

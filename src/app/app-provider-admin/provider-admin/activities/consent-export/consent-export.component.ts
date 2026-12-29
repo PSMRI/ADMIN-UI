@@ -27,6 +27,7 @@ import * as XLSX from 'xlsx';
 import {
   ConsentAuditService,
   ConsentExport,
+  EXPORT_REASONS,
 } from '../services/consent-audit.service';
 import { exportFileName, exportWorkbook } from './consent-export-file';
 
@@ -44,7 +45,11 @@ export const DOWNLOAD_WARNING =
   styleUrls: ['../consent-audit-check/consent-audit.css'],
 })
 export class ConsentExportComponent implements OnDestroy {
+  readonly reasons = EXPORT_REASONS;
+
   patientId = '';
+  /** Code of the reason; it must be chosen before each patient's export. */
+  reason = '';
   running = false;
   error: string | null = null;
   result: ConsentExport | null = null;
@@ -85,15 +90,21 @@ export class ConsentExportComponent implements OnDestroy {
     );
   }
 
-  /** Another ID was typed: the export on screen is no longer that patient's. */
+  /** Another ID was typed: the export on screen is no longer that patient's, and the reason may differ. */
   onIdChange() {
+    this.reason = '';
+    this.onReasonChange();
+  }
+
+  /** The export on screen was recorded with the earlier reason. */
+  onReasonChange() {
     this.result = null;
     this.error = null;
   }
 
   run() {
     const id = this.beneficiaryRegId;
-    if (this.running || id === null) {
+    if (this.running || id === null || !this.reason) {
       return;
     }
     this.running = true;
@@ -103,6 +114,7 @@ export class ConsentExportComponent implements OnDestroy {
       .exportPatient(
         Number(this.sessionstorage.getItem('service_providerID')),
         id,
+        this.reason,
       )
       .subscribe({
         next: (res: any) => {

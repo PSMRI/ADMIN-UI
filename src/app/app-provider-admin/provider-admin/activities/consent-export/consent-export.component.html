@@ -7,7 +7,8 @@
       <h4 class="ca-hero-title">Consent records export</h4>
       <p class="ca-hero-note">
         One patient's consents, proofs and audit entries, for an audit or a
-        regulator request. Every export is recorded in the audit log.
+        regulator request. Every export is recorded in the audit log with its
+        reason.
       </p>
     </div>
   </div>
@@ -30,12 +31,29 @@
         [disabled]="running"
       />
     </div>
+    <div class="ca-field">
+      <label class="ca-label" for="ca-reason">Reason for export</label>
+      <select
+        id="ca-reason"
+        name="reason"
+        class="ca-input consent-export-reason"
+        required
+        [(ngModel)]="reason"
+        (ngModelChange)="onReasonChange()"
+        [disabled]="running"
+      >
+        <option value="" disabled>Select a reason</option>
+        <option *ngFor="let r of reasons" [value]="r.code">
+          {{ r.label }}
+        </option>
+      </select>
+    </div>
     <button
       mat-raised-button
       color="primary"
       type="submit"
       class="mat_blue consent-export-run"
-      [disabled]="running || beneficiaryRegId === null"
+      [disabled]="running || beneficiaryRegId === null || !reason"
     >
       {{ running ? "Exporting…" : "Export records" }}
     </button>

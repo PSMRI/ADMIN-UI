@@ -57,6 +57,15 @@ export interface AuditIntegrity {
   problemsTruncated: boolean;
 }
 
+/** Why records are exported. Codes of ExportReason on Consent-API; a fixed list keeps personal data out of the log. */
+export const EXPORT_REASONS = [
+  { code: 'PATIENT_REQUEST', label: 'Patient asked for their records' },
+  { code: 'COMPLAINT', label: 'Complaint or dispute' },
+  { code: 'AUDIT', label: 'Audit' },
+  { code: 'REGULATOR_REQUEST', label: 'Regulator, court or authority request' },
+  { code: 'DATA_BREACH', label: 'Data breach investigation' },
+];
+
 export interface ExportCurrentConsent {
   purposeCode: string;
   name: string | null;
@@ -195,14 +204,16 @@ export class ConsentAuditService {
     return this.runningCheck;
   }
 
-  /** Every call is itself recorded in the audit log, so call it only when the user asks. */
+  /** Every call is itself recorded in the audit log with its reason, so call it only when the user asks. */
   exportPatient(
     serviceProviderId: number,
     beneficiaryRegId: number,
+    reason: string,
   ): Observable<any> {
     return this.http.post(environment.exportConsentRecords, {
       serviceProviderId,
       beneficiaryRegId,
+      reason,
     });
   }
 }

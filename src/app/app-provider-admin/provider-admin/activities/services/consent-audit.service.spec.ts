@@ -105,11 +105,12 @@ describe('ConsentAuditService', () => {
   });
 
   it('exports one patient', () => {
-    service.exportPatient(1, 123456).subscribe();
+    service.exportPatient(1, 123456, 'AUDIT').subscribe();
     const req = http.expectOne(environment.exportConsentRecords);
     expect(req.request.body).toEqual({
       serviceProviderId: 1,
       beneficiaryRegId: 123456,
+      reason: 'AUDIT',
     });
     req.flush({ statusCode: 200, data: {} });
   });
