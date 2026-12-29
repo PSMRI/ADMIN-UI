@@ -64,8 +64,10 @@ export class ProviderAdminComponent implements OnInit {
   isNationalAdmin = false;
   // Block / TU is the lowest level, so no indent ever comes to it for approval.
   isBlockAdmin = false;
-  /** DPO or provider admin: sees the consent audit tools. */
-  canUseAuditTools = false;
+  /** DPO or provider admin: sees the consent audit log check. */
+  canCheckAuditLog = false;
+  /** DPO only: sees the consent records export. */
+  canExportRecords = false;
 
   constructor(
     public alertService: ConfirmationDialogsService,
@@ -76,7 +78,8 @@ export class ProviderAdminComponent implements OnInit {
 
   ngOnInit() {
     this.getCommitDetails();
-    this.canUseAuditTools = this.consentAudit.canUseAuditTools();
+    this.canCheckAuditLog = this.consentAudit.canCheckAuditLog();
+    this.canExportRecords = this.consentAudit.canExportRecords();
     const adminPermissionType = this.getAdminPermissionType();
     this.isNationalAdmin = adminPermissionType === 'National Admin';
     this.isBlockAdmin = adminPermissionType === 'Block Admin';

@@ -23,8 +23,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { SessionStorageService } from 'Common-UI/src/registrar/services/session-storage.service';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { MaterialModule } from 'src/app/core/material.module';
+import { ConfirmationDialogsService } from 'src/app/core/services/dialog/confirmation.service';
 import * as XLSX from 'xlsx';
 import { AuditIntegrityResultComponent } from '../consent-audit-check/audit-integrity-result.component';
 import {
@@ -32,7 +33,10 @@ import {
   ConsentExport,
 } from '../services/consent-audit.service';
 import { exportFileName, exportWorkbook } from './consent-export-file';
-import { ConsentExportComponent } from './consent-export.component';
+import {
+  ConsentExportComponent,
+  DOWNLOAD_WARNING,
+} from './consent-export.component';
 
 function records(extra: Partial<ConsentExport> = {}): ConsentExport {
   return {
@@ -125,6 +129,7 @@ describe('ConsentExportComponent', () => {
   let fixture: ComponentFixture<ConsentExportComponent>;
   let component: ConsentExportComponent;
   let exportPatient: jasmine.Spy;
+  let confirm: jasmine.Spy;
   let response: Subject<any>;
 
   const el = (): HTMLElement => fixture.nativeElement;
@@ -148,11 +153,13 @@ describe('ConsentExportComponent', () => {
   beforeEach(async () => {
     response = new Subject();
     exportPatient = jasmine.createSpy().and.returnValue(response);
+    confirm = jasmine.createSpy().and.returnValue(of(true));
     TestBed.configureTestingModule({
       declarations: [ConsentExportComponent, AuditIntegrityResultComponent],
       imports: [MaterialModule, FormsModule, NoopAnimationsModule],
       providers: [
         { provide: ConsentAuditService, useValue: { exportPatient } },
+        { provide: ConfirmationDialogsService, useValue: { confirm } },
         { provide: SessionStorageService, useValue: { getItem: () => '7' } },
       ],
     });
@@ -201,6 +208,17 @@ describe('ConsentExportComponent', () => {
     expect(exportPatient).toHaveBeenCalledTimes(1);
   });
 
+  it('downloads nothing unless the personal data warning is accepted', () => {
+    const save = spyOn(component, 'save');
+    confirm.and.returnValue(of(false));
+    runWith({ statusCode: 200, data: records() });
+    find('.consent-export-json').click();
+    find('.consent-export-excel').click();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(confirm.calls.argsFor(0)[1]).toBe(DOWNLOAD_WARNING);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('warns clearly when the entries are not intact', () => {
     runWith({
       statusCode: 200,
@@ -244,7 +262,7 @@ describe('ConsentExportComponent', () => {
   it('shows the reason of a refusal', () => {
     runWith({
       statusCode: 5000,
-      errorMessage: 'You do not have access to the consent audit tools',
+      errorMessage: 'You do not have access to export consent records',
     });
     expect(find('.consent-export-error').textContent).toContain(
       'You do not have access',

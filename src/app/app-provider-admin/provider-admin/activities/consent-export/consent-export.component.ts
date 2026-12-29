@@ -22,12 +22,16 @@
 import { Component, OnDestroy } from '@angular/core';
 import { SessionStorageService } from 'Common-UI/src/registrar/services/session-storage.service';
 import { Subscription } from 'rxjs';
+import { ConfirmationDialogsService } from 'src/app/core/services/dialog/confirmation.service';
 import * as XLSX from 'xlsx';
 import {
   ConsentAuditService,
   ConsentExport,
 } from '../services/consent-audit.service';
 import { exportFileName, exportWorkbook } from './consent-export-file';
+
+export const DOWNLOAD_WARNING =
+  'This file contains personal data. Share it only with authorised persons, and delete it when it is no longer needed.';
 
 /**
  * DPO screen: one patient's consent records, to download for an audit or a regulator request.
@@ -49,6 +53,7 @@ export class ConsentExportComponent implements OnDestroy {
 
   constructor(
     private auditService: ConsentAuditService,
+    private confirmationService: ConfirmationDialogsService,
     readonly sessionstorage: SessionStorageService,
   ) {}
 
@@ -119,26 +124,38 @@ export class ConsentExportComponent implements OnDestroy {
 
   /** The export exactly as the server sent it. */
   downloadJson() {
-    if (this.result) {
+    this.afterWarning((data) =>
       this.save(
-        JSON.stringify(this.result, null, 2),
+        JSON.stringify(data, null, 2),
         'application/json',
-        exportFileName(this.result, 'json'),
-      );
-    }
+        exportFileName(data, 'json'),
+      ),
+    );
   }
 
   downloadExcel() {
-    if (this.result) {
+    this.afterWarning((data) =>
       this.save(
-        XLSX.write(exportWorkbook(this.result), {
-          type: 'array',
-          bookType: 'xlsx',
-        }),
+        XLSX.write(exportWorkbook(data), { type: 'array', bookType: 'xlsx' }),
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        exportFileName(this.result, 'xlsx'),
-      );
+        exportFileName(data, 'xlsx'),
+      ),
+    );
+  }
+
+  /** The file holds personal data and leaves the system, so the user is warned before every download. */
+  private afterWarning(download: (data: ConsentExport) => void) {
+    const data = this.result;
+    if (!data) {
+      return;
     }
+    this.confirmationService
+      .confirm('Warning', DOWNLOAD_WARNING, 'Download')
+      .subscribe((yes) => {
+        if (yes) {
+          download(data);
+        }
+      });
   }
 
   save(content: BlobPart, type: string, fileName: string) {

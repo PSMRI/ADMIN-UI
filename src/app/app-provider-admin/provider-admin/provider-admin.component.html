@@ -71,14 +71,12 @@
       </button>
       <button mat-menu-item (click)="show('91')">Consent Configuration</button>
       <button mat-menu-item (click)="show('120')">Consent Requests</button>
-      <ng-container *ngIf="canUseAuditTools">
-        <button mat-menu-item (click)="show('121')">
-          Consent Audit Log Check
-        </button>
-        <button mat-menu-item (click)="show('122')">
-          Consent Records Export
-        </button>
-      </ng-container>
+      <button mat-menu-item *ngIf="canCheckAuditLog" (click)="show('121')">
+        Consent Audit Log Check
+      </button>
+      <button mat-menu-item *ngIf="canExportRecords" (click)="show('122')">
+        Consent Records Export
+      </button>
     </mat-menu>
     <mat-menu #FetosenseMaster="matMenu">
       <button mat-menu-item (click)="show('70')">Device ID Master</button>
@@ -354,10 +352,12 @@
           *ngSwitchCase="91"
         ></app-consent-configuration>
         <app-consent-requests *ngSwitchCase="120"></app-consent-requests>
-        <ng-container *ngIf="canUseAuditTools">
+        <ng-container *ngIf="canCheckAuditLog">
           <app-consent-audit-check
             *ngSwitchCase="121"
           ></app-consent-audit-check>
+        </ng-container>
+        <ng-container *ngIf="canExportRecords">
           <app-consent-export *ngSwitchCase="122"></app-consent-export>
         </ng-container>
         <app-data-mapping-block-subcenter

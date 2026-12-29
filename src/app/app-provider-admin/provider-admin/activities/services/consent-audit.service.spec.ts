@@ -53,13 +53,16 @@ describe('ConsentAuditService', () => {
 
   afterEach(() => http.verify());
 
-  it('allows a DPO or a provider admin in any service line, whatever the case', () => {
+  it('lets a DPO and a provider admin check the log, but only a DPO export', () => {
     [' Dpo ', 'ProviderAdmin'].forEach((RoleName) => {
       privileges = JSON.stringify([
         { serviceName: '104', roles: [{ RoleName: 'Nurse' }] },
         { serviceName: 'MMU', roles: [{ RoleName: 'Nurse' }, { RoleName }] },
       ]);
-      expect(service.canUseAuditTools()).withContext(RoleName).toBeTrue();
+      expect(service.canCheckAuditLog()).withContext(RoleName).toBeTrue();
+      expect(service.canExportRecords())
+        .withContext(RoleName)
+        .toBe(RoleName === ' Dpo ');
     });
   });
 
@@ -72,7 +75,8 @@ describe('ConsentAuditService', () => {
       JSON.stringify([{ roles: [{ RoleName: 'Nurse' }, {}] }, {}]),
     ].forEach((value) => {
       privileges = value;
-      expect(service.canUseAuditTools()).withContext(String(value)).toBeFalse();
+      expect(service.canCheckAuditLog()).withContext(String(value)).toBeFalse();
+      expect(service.canExportRecords()).withContext(String(value)).toBeFalse();
     });
   });
 

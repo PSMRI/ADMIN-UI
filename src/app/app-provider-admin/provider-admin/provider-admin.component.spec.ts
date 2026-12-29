@@ -42,10 +42,12 @@ describe('ProviderAdminComponent', () => {
     getCommitDetails: (_url: string) => of({ version: '1.0.0' }),
   };
 
-  let canUseAuditTools = false;
+  let canCheckAuditLog = false;
+  let canExportRecords = false;
 
   beforeEach(waitForAsync(() => {
-    canUseAuditTools = false;
+    canCheckAuditLog = false;
+    canExportRecords = false;
     TestBed.configureTestingModule({
       declarations: [ProviderAdminComponent],
       schemas: [NO_ERRORS_SCHEMA],
@@ -58,7 +60,10 @@ describe('ProviderAdminComponent', () => {
         { provide: HttpServices, useValue: fakeHttpServices },
         {
           provide: ConsentAuditService,
-          useValue: { canUseAuditTools: () => canUseAuditTools },
+          useValue: {
+            canCheckAuditLog: () => canCheckAuditLog,
+            canExportRecords: () => canExportRecords,
+          },
         },
       ],
     }).compileComponents();
@@ -85,11 +90,16 @@ describe('ProviderAdminComponent', () => {
     fixture.detectChanges();
     expect(screens()).toEqual([false, false]);
 
-    canUseAuditTools = true;
+    canCheckAuditLog = true;
     component.ngOnInit();
     fixture.detectChanges();
     expect(screens()).toEqual([true, false]);
     component.Activity_Number = '122';
+    fixture.detectChanges();
+    expect(screens()).toEqual([false, false]);
+
+    canExportRecords = true;
+    component.ngOnInit();
     fixture.detectChanges();
     expect(screens()).toEqual([false, true]);
   });
