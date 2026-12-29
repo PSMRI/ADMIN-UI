@@ -162,7 +162,7 @@ describe('ConsentExportComponent', () => {
     await fixture.whenStable();
   });
 
-  it('asks for a valid patient ID first', () => {
+  it('asks for a valid beneficiary registration ID first', () => {
     expect(runButton().disabled).toBeTrue();
     ['0', '-4', '1.5', '1e3', 'abc', '9999999999999999'].forEach((value) => {
       type(value);

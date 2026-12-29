@@ -65,7 +65,7 @@ export class ConsentExportComponent implements OnDestroy {
 
   get idError(): string | null {
     return this.patientId.trim() && this.beneficiaryRegId === null
-      ? 'Enter the patient ID as a number.'
+      ? 'Enter the beneficiary registration ID as a number.'
       : null;
   }
 
