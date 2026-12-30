@@ -21,7 +21,8 @@
  */
 import { Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { MatTableDataSource } from '@angular/material/table';
-import { finalize, switchMap } from 'rxjs/operators';
+import { catchError, finalize, switchMap } from 'rxjs/operators';
+import { forkJoin, of } from 'rxjs';
 import { FacilityMasterService } from 'src/app/core/services/inventory-services/facilitytypemaster.service';
 import { ConfirmationDialogsService } from 'src/app/core/services/dialog/confirmation.service';
 import { SessionStorageService } from 'Common-UI/src/registrar/services/session-storage.service';
@@ -470,16 +471,67 @@ export class SsdMappingComponent implements OnInit {
             this.mapAfterRegister(ids);
             return;
           }
-          this.alertService.alert(
+          this.alertWithExistingUsers(
             `Registered: ${r.CREATED || 0}, Employee ID set: ${r.UPDATED || 0}, ` +
               `Not registered: ${r.SKIPPED || 0}, Failed: ${r.FAILED || 0}${why}`,
             done > 0 ? 'success' : 'warning',
+            notDone,
           );
           this.preview();
         },
         () => this.alertService.alert('Registration failed', 'error'),
       );
     });
+  }
+
+  /**
+   * Not registered because the user is already in AMRIT (e.g. the phone is another username's
+   * contact number): add who registered that user (the admin in CreatedBy), when, and under which
+   * service provider, so the right admin can be asked to fix it.
+   */
+  private alertWithExistingUsers(message: string, type: string, notDone: any[]) {
+    const names: string[] = Array.from(
+      new Set<string>(
+        notDone
+          .map((x: any) => x.existingUserName)
+          .filter((n: any) => !!n),
+      ),
+    ).slice(0, 10);
+    if (names.length === 0) {
+      this.alertService.alert(message, type);
+      return;
+    }
+    forkJoin(
+      names.map((n) =>
+        this.facilityService
+          .findUserByUserName(n)
+          .pipe(catchError(() => of(null))),
+      ),
+    ).subscribe((results: any[]) => {
+      const mySp = String(this.sessionstorage.getItem('service_providerID') || '');
+      const lines = results
+        .map((res: any, i: number) => this.existingUserLine(names[i], res?.data, mySp))
+        .filter((l: string) => !!l);
+      this.alertService.alert(
+        lines.length ? `${message}\n\nAlready in AMRIT:\n${lines.join('\n')}` : message,
+        type,
+      );
+    });
+  }
+
+  private existingUserLine(userName: string, u: any, mySp: string): string {
+    if (!u || typeof u !== 'object') return '';
+    const name = [u.firstName, u.lastName].filter((x: any) => !!x).join(' ');
+    const when = u.createdDate ? new Date(u.createdDate) : null;
+    const date = when && !isNaN(when.getTime()) ? when.toLocaleDateString('en-GB') : '';
+    const sp = u.serviceProviderID != null ? String(u.serviceProviderID) : '';
+    return (
+      `Username ${userName}${name ? ' (' + name + ')' : ''}` +
+      ` was registered by admin ${u.createdBy || 'unknown'}` +
+      (date ? ` on ${date}` : '') +
+      (sp && mySp && sp !== mySp ? `, under another service provider (ID ${sp})` : '') +
+      (u.employeeID ? `; Employee ID ${u.employeeID}` : '')
+    );
   }
 
   /** Rows whose phone is already a username: update their Employee ID instead. */

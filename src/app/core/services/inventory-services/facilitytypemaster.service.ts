@@ -253,6 +253,13 @@ export class FacilityMasterService {
     });
   }
 
+  /** User already in AMRIT: who created it (createdBy = the admin), when, and its service provider. */
+  findUserByUserName(userName: string) {
+    return this.http.post(this.admin_Base_Url + 'm/FindEmployeeDetailsByUserName', {
+      userName: userName,
+    });
+  }
+
   previewSsdMapping(body: any) {
     return this.http.post(environment.previewSsdMappingUrl, body);
   }
