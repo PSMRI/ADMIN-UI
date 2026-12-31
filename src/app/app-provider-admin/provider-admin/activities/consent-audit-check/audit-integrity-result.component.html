@@ -1,0 +1,53 @@
+<div
+  class="ca-banner"
+  role="status"
+  [class.ca-banner-ok]="result.intact"
+  [class.ca-banner-error]="!result.intact"
+>
+  <mat-icon aria-hidden="true">{{
+    result.intact ? "verified_user" : "gpp_bad"
+  }}</mat-icon>
+  <div>
+    <strong class="ca-verdict">{{
+      result.intact ? intactText : "Problems found"
+    }}</strong>
+    <div class="ca-summary">
+      {{ result.entriesChecked | number }} entries<ng-container
+        *ngIf="result.chainsChecked"
+      >
+        in {{ result.chainsChecked | number }} chains</ng-container
+      >
+      checked<ng-container *ngIf="result.checkedAt">
+        on {{ result.checkedAt | date: "d MMM y, HH:mm:ss" }}</ng-container
+      >
+    </div>
+  </div>
+</div>
+
+<div class="ca-card" *ngIf="groups.length">
+  <div class="table-responsive">
+    <table mat-table [dataSource]="groups" class="ca-table">
+      <ng-container matColumnDef="problem">
+        <th mat-header-cell *matHeaderCellDef>Problem</th>
+        <td mat-cell *matCellDef="let g">{{ g.problem }}</td>
+      </ng-container>
+      <ng-container matColumnDef="chain">
+        <th mat-header-cell *matHeaderCellDef>Recorded at</th>
+        <td mat-cell *matCellDef="let g">{{ g.chain }}</td>
+      </ng-container>
+      <ng-container matColumnDef="count">
+        <th mat-header-cell *matHeaderCellDef>Entries</th>
+        <td mat-cell *matCellDef="let g">{{ g.count | number }}</td>
+      </ng-container>
+      <ng-container matColumnDef="entryIds">
+        <th mat-header-cell *matHeaderCellDef>Entry IDs</th>
+        <td mat-cell *matCellDef="let g" class="ca-code">{{ g.entryIds }}</td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let g; columns: columns"></tr>
+    </table>
+  </div>
+  <p class="ca-truncated" *ngIf="result.problemsTruncated">
+    More than 100 problems; only the first 100 are counted here
+  </p>
+</div>

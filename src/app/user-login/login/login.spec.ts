@@ -180,6 +180,33 @@ describe('loginContentClassComponent', () => {
       expect(component).toBeTruthy();
     });
 
+    it('lets in a user who has ProviderAdmin among several roles, not one without it', fakeAsync(() => {
+      const user = (...roles: string[]) => ({
+        data: {
+          isAuthenticated: true,
+          Status: 'Active',
+          previlegeObj: [
+            {
+              serviceID: 1,
+              serviceDesc: 'other',
+              roles: roles.map((RoleName) => ({ RoleName })),
+            },
+          ],
+          Previlege: [{ Role: 'DPO' }],
+        },
+      });
+      component.successCallback(user('ProviderAdmin', 'DPO'));
+      tick(1000);
+      expect(fakeRouterService.navigate).toHaveBeenCalledWith([
+        '/MultiRoleScreenComponent',
+      ]);
+
+      fakeRouterService.navigate.calls.reset();
+      component.successCallback(user('DPO'));
+      tick(1000);
+      expect(fakeRouterService.navigate).not.toHaveBeenCalled();
+    }));
+
     it('should have password field encrypted by default', () => {
       expect(component.dynamictype).toEqual('password');
     });

@@ -28,6 +28,7 @@ import {
   stockScreens,
 } from './stock-movement/stock-movement.config';
 import { SessionStorageService } from 'Common-UI/src/registrar/services/session-storage.service';
+import { ConsentAuditService } from './activities/services/consent-audit.service';
 
 @Component({
   selector: 'app-provider-admin',
@@ -63,15 +64,22 @@ export class ProviderAdminComponent implements OnInit {
   isNationalAdmin = false;
   // Block / TU is the lowest level, so no indent ever comes to it for approval.
   isBlockAdmin = false;
+  /** DPO or provider admin: sees the consent audit log check. */
+  canCheckAuditLog = false;
+  /** DPO only: sees the consent records export. */
+  canExportRecords = false;
 
   constructor(
     public alertService: ConfirmationDialogsService,
     public HttpServices: HttpServices,
     readonly sessionstorage: SessionStorageService,
+    private consentAudit: ConsentAuditService,
   ) {}
 
   ngOnInit() {
     this.getCommitDetails();
+    this.canCheckAuditLog = this.consentAudit.canCheckAuditLog();
+    this.canExportRecords = this.consentAudit.canExportRecords();
     const adminPermissionType = this.getAdminPermissionType();
     this.isNationalAdmin = adminPermissionType === 'National Admin';
     this.isBlockAdmin = adminPermissionType === 'Block Admin';

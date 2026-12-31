@@ -108,6 +108,9 @@ import { LegacyConsentUploadComponent } from './legacy-consent-upload/legacy-con
 import { ConsentPurposesComponent } from './consent-purposes/consent-purposes.component';
 import { ConsentLanguagesComponent } from './consent-languages/consent-languages.component';
 import { ConsentRequestsComponent } from './consent-requests/consent-requests.component';
+import { AuditIntegrityResultComponent } from './consent-audit-check/audit-integrity-result.component';
+import { ConsentAuditCheckComponent } from './consent-audit-check/consent-audit-check.component';
+import { ConsentExportComponent } from './consent-export/consent-export.component';
 import { ProjectConfigurationService } from './services/project-configuration-service';
 import { AddFieldsToProjectComponent } from './add-fields-to-project/add-fields-to-project.component';
 import { AddFieldsService } from './services/add-fields-service';
@@ -182,6 +185,9 @@ import { NikshayBeneficiaryListService } from './services/nikshay-beneficiary-li
     LegacyConsentUploadComponent,
     ConsentPurposesComponent,
     ConsentRequestsComponent,
+    AuditIntegrityResultComponent,
+    ConsentAuditCheckComponent,
+    ConsentExportComponent,
     ConsentLanguagesComponent,
     AddFieldsToProjectComponent,
     EmployeeMasterBulkUploadComponent,
@@ -291,6 +297,8 @@ import { NikshayBeneficiaryListService } from './services/nikshay-beneficiary-li
     ProjectConfigutationScreenComponent,
     ConsentConfigurationComponent,
     ConsentRequestsComponent,
+    ConsentAuditCheckComponent,
+    ConsentExportComponent,
     AddFieldsToProjectComponent,
     LinkExistingFacilityComponent,
     NikshayDeviceMasterComponent,

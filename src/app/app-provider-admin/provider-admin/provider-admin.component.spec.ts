@@ -27,6 +27,7 @@ import { of } from 'rxjs';
 import { ProviderAdminComponent } from './provider-admin.component';
 import { ConfirmationDialogsService } from '../../core/services/dialog/confirmation.service';
 import { HttpServices } from '../../core/services/http-services/http_services.service';
+import { ConsentAuditService } from './activities/services/consent-audit.service';
 
 describe('ProviderAdminComponent', () => {
   let component: ProviderAdminComponent;
@@ -41,7 +42,12 @@ describe('ProviderAdminComponent', () => {
     getCommitDetails: (_url: string) => of({ version: '1.0.0' }),
   };
 
+  let canCheckAuditLog = false;
+  let canExportRecords = false;
+
   beforeEach(waitForAsync(() => {
+    canCheckAuditLog = false;
+    canExportRecords = false;
     TestBed.configureTestingModule({
       declarations: [ProviderAdminComponent],
       schemas: [NO_ERRORS_SCHEMA],
@@ -52,6 +58,13 @@ describe('ProviderAdminComponent', () => {
           useValue: fakeConfirmationDialogsService,
         },
         { provide: HttpServices, useValue: fakeHttpServices },
+        {
+          provide: ConsentAuditService,
+          useValue: {
+            canCheckAuditLog: () => canCheckAuditLog,
+            canExportRecords: () => canExportRecords,
+          },
+        },
       ],
     }).compileComponents();
   }));
@@ -64,5 +77,30 @@ describe('ProviderAdminComponent', () => {
 
   it('should be created', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('opens the consent audit screens only for users who may use them', () => {
+    const screens = () => {
+      const page: HTMLElement = fixture.nativeElement;
+      return ['app-consent-audit-check', 'app-consent-export'].map(
+        (tag) => !!page.querySelector(tag),
+      );
+    };
+    component.Activity_Number = '121';
+    fixture.detectChanges();
+    expect(screens()).toEqual([false, false]);
+
+    canCheckAuditLog = true;
+    component.ngOnInit();
+    fixture.detectChanges();
+    expect(screens()).toEqual([true, false]);
+    component.Activity_Number = '122';
+    fixture.detectChanges();
+    expect(screens()).toEqual([false, false]);
+
+    canExportRecords = true;
+    component.ngOnInit();
+    fixture.detectChanges();
+    expect(screens()).toEqual([false, true]);
   });
 });

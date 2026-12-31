@@ -1,0 +1,39 @@
+<div class="consent-audit">
+  <div class="ca-hero">
+    <div class="ca-hero-icon" aria-hidden="true">
+      <mat-icon>verified_user</mat-icon>
+    </div>
+    <div class="ca-hero-text">
+      <h4 class="ca-hero-title">Consent audit log check</h4>
+      <p class="ca-hero-note">
+        Checks every entry of the consent audit log and lists any that were
+        changed or removed.
+      </p>
+    </div>
+    <button
+      mat-raised-button
+      color="primary"
+      type="button"
+      class="mat_blue consent-audit-run"
+      [disabled]="running"
+      (click)="run()"
+    >
+      {{ running ? "Checking…" : "Check the audit log" }}
+    </button>
+  </div>
+
+  <div *ngIf="running" role="status" class="consent-audit-running">
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    <p class="ca-hint">Checking every entry. This can take a while.</p>
+  </div>
+
+  <div class="ca-banner ca-banner-error" role="alert" *ngIf="error">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span class="consent-audit-error">{{ error }}</span>
+  </div>
+
+  <app-audit-integrity-result
+    *ngIf="result"
+    [result]="result"
+  ></app-audit-integrity-result>
+</div>
