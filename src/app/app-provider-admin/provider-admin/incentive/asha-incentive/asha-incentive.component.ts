@@ -32,6 +32,7 @@ import {
   IncentiveDocRow,
   IncentiveFilterOptions,
   IncentiveMasterRow,
+  IncentiveMasterUpdate,
   IncentiveRecordRow,
   IncentiveRecordTotals,
   SsdCandidate,
@@ -42,6 +43,37 @@ import {
 
 const DEFAULT_ERROR = 'Something went wrong. Please try again.';
 
+/** Editable fields of an incentive master activity. */
+interface EditMasterForm {
+  activityName: string;
+  description: string;
+  rate: number;
+  paymentParameter: string;
+  groupName: string;
+  groupCategoryName: string;
+  fmrCode: string;
+  fmrCodeOld: string;
+  stateActivityCode: number | null;
+  isDefaultActivity: boolean;
+  isDeleted: boolean;
+}
+
+function emptyEditForm(): EditMasterForm {
+  return {
+    activityName: '',
+    description: '',
+    rate: 0,
+    paymentParameter: '',
+    groupName: '',
+    groupCategoryName: '',
+    fmrCode: '',
+    fmrCodeOld: '',
+    stateActivityCode: null,
+    isDefaultActivity: false,
+    isDeleted: false,
+  };
+}
+
 /** How a document's content is shown. */
 interface ViewDoc extends IncentiveDocRow {
   kind: 'image' | 'pdf' | 'text';
@@ -50,8 +82,9 @@ interface ViewDoc extends IncentiveDocRow {
 }
 
 /**
- * FLW incentives of all ASHAs (read only): ASHA-wise summary, the incentive records with their
- * documents (images / files kept from the form the incentive came from) and the incentive master.
+ * FLW incentives of all ASHAs: ASHA-wise summary, the incentive records with their documents
+ * (images / files kept from the form the incentive came from) and the incentive master, whose
+ * activities can be edited.
  */
 @Component({
   selector: 'app-asha-incentive',
@@ -133,6 +166,11 @@ export class AshaIncentiveComponent implements OnInit, OnDestroy {
     paymentParameter: '',
   };
 
+  /** Edit-master form. */
+  editRow: IncentiveMasterRow | null = null;
+  editForm: EditMasterForm = emptyEditForm();
+  editSaving = false;
+
   /** Document viewer. */
   docRecord: IncentiveRecordRow | null = null;
   docs: ViewDoc[] = [];
@@ -170,6 +208,7 @@ export class AshaIncentiveComponent implements OnInit, OnDestroy {
     'codes',
     'flags',
     'usage',
+    'action',
   ];
 
   constructor(
@@ -473,6 +512,106 @@ export class AshaIncentiveComponent implements OnInit, OnDestroy {
     this.masterSearch = '';
     this.masterIncludeDeleted = false;
     this.loadMaster();
+  }
+
+  /* ---------------- edit master ---------------- */
+
+  openEdit(row: IncentiveMasterRow): void {
+    this.editRow = row;
+    this.editForm = {
+      activityName: row.activityName || '',
+      description: row.description || '',
+      rate: row.rate ?? 0,
+      paymentParameter: row.paymentParameter || '',
+      groupName: row.groupName || '',
+      groupCategoryName: row.groupCategoryName || '',
+      fmrCode: row.fmrCode || '',
+      fmrCodeOld: row.fmrCodeOld || '',
+      stateActivityCode:
+        row.stateActivityCode === null || row.stateActivityCode === undefined
+          ? null
+          : row.stateActivityCode,
+      isDefaultActivity: !!row.isDefaultActivity,
+      isDeleted: !!row.isDeleted,
+    };
+  }
+
+  closeEdit(): void {
+    this.editRow = null;
+  }
+
+  /** Groups for the edit form: the known groups plus the row's own group. */
+  get editGroups(): string[] {
+    const groups = [...(this.options.groups || [])];
+    if (this.editForm.groupName && !groups.includes(this.editForm.groupName)) {
+      groups.unshift(this.editForm.groupName);
+    }
+    return groups;
+  }
+
+  saveEdit(): void {
+    const row = this.editRow;
+    if (!row) return;
+    const f = this.editForm;
+    if (!f.activityName.trim() || !f.groupName || f.rate === null || f.rate < 0) {
+      this.alertService.alert(
+        'Activity name, group and rate are required; rate cannot be negative.',
+        'error',
+      );
+      return;
+    }
+    const req: IncentiveMasterUpdate = { id: row.id };
+    const text = (v: string) => (v || '').trim();
+    const same = (a: unknown, b: unknown) =>
+      (a === null || a === undefined || a === '' ? null : a) ===
+      (b === null || b === undefined || b === '' ? null : b);
+    if (!same(text(f.activityName), row.activityName)) req.activityName = text(f.activityName);
+    if (!same(text(f.description), row.description)) req.description = text(f.description);
+    if (Number(f.rate) !== Number(row.rate)) req.rate = Number(f.rate);
+    if (!same(text(f.paymentParameter), row.paymentParameter))
+      req.paymentParameter = text(f.paymentParameter);
+    if (!same(f.groupName, row.groupName)) req.groupName = f.groupName;
+    if (!same(text(f.groupCategoryName), row.groupCategoryName))
+      req.groupCategoryName = text(f.groupCategoryName);
+    if (!same(text(f.fmrCode), row.fmrCode)) req.fmrCode = text(f.fmrCode);
+    if (!same(text(f.fmrCodeOld), row.fmrCodeOld)) req.fmrCodeOld = text(f.fmrCodeOld);
+    const code =
+      f.stateActivityCode === null || (f.stateActivityCode as unknown) === ''
+        ? null
+        : Number(f.stateActivityCode);
+    if (!same(code, row.stateActivityCode)) req.stateActivityCode = code;
+    if (f.isDefaultActivity !== !!row.isDefaultActivity) req.isDefaultActivity = f.isDefaultActivity;
+    if (f.isDeleted !== !!row.isDeleted) req.isDeleted = f.isDeleted;
+
+    if (Object.keys(req).length === 1) {
+      this.alertService.alert('Nothing changed.', 'info');
+      return;
+    }
+    const nameChanged = req.activityName !== undefined || req.groupName !== undefined;
+    const msg =
+      'Save changes to "' +
+      row.activityName +
+      '"?' +
+      (nameChanged
+        ? ' The FLW app finds activities by name and group, so a new name or group can stop incentives of this activity.'
+        : '');
+    this.alertService.confirm('Update incentive activity', msg).subscribe((ok: boolean) => {
+      if (!ok) return;
+      this.editSaving = true;
+      this.incentiveService
+        .updateMaster(req)
+        .pipe(finalize(() => (this.editSaving = false)))
+        .subscribe({
+          next: (res) => {
+            if (this.ok(res)) {
+              this.alertService.alert('Incentive activity updated.', 'success');
+              this.editRow = null;
+              this.loadMaster();
+            }
+          },
+          error: (err) => this.fail(err),
+        });
+    });
   }
 
   /* ---------------- SSD activity list ---------------- */
