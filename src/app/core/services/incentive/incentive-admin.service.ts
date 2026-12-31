@@ -211,7 +211,23 @@ export interface SsdAddRequest {
   paymentParameter?: string;
 }
 
-/** Admin API /incentive: FLW incentives of all ASHAs (read only). */
+/** Fields of an incentive master activity that can be edited; only the fields sent change. */
+export interface IncentiveMasterUpdate {
+  id: number;
+  activityName?: string;
+  description?: string | null;
+  rate?: number;
+  paymentParameter?: string | null;
+  groupName?: string;
+  groupCategoryName?: string | null;
+  fmrCode?: string | null;
+  fmrCodeOld?: string | null;
+  stateActivityCode?: number | null;
+  isDefaultActivity?: boolean;
+  isDeleted?: boolean;
+}
+
+/** Admin API /incentive: FLW incentives of all ASHAs, and editing of the incentive master. */
 @Injectable({ providedIn: 'root' })
 export class IncentiveAdminService {
   constructor(
@@ -288,6 +304,15 @@ export class IncentiveAdminService {
         activityId,
         ssdActivityId,
       },
+    );
+  }
+
+  updateMaster(
+    req: IncentiveMasterUpdate,
+  ): Observable<IncentiveApiResponse<unknown>> {
+    return this.http.post<IncentiveApiResponse<unknown>>(
+      this.url('master/update'),
+      req,
     );
   }
 

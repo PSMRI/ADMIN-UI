@@ -248,3 +248,9 @@
 .add-box {
   width: min(560px, 100%);
 }
+
+.edit-flags {
+  display: flex;
+  gap: 24px;
+  margin: 8px 0 4px;
+}

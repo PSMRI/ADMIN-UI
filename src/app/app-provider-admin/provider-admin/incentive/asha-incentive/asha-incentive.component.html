@@ -4,7 +4,7 @@
       <h4><strong>ASHA Incentives</strong></h4>
       <p class="hint-text">
         Incentives of all ASHAs: summary per ASHA, every incentive record with its proof documents, and the
-        incentive master. Read only.
+        incentive master. Activities of the master can be edited.
       </p>
     </div>
   </div>
@@ -345,6 +345,14 @@
                 <div class="muted">₹ {{ r.totalAmount | number }}</div>
               </td>
             </ng-container>
+            <ng-container matColumnDef="action">
+              <th mat-header-cell *matHeaderCellDef></th>
+              <td mat-cell *matCellDef="let r">
+                <button mat-icon-button type="button" color="primary" matTooltip="Edit" (click)="openEdit(r)">
+                  <mat-icon>edit</mat-icon>
+                </button>
+              </td>
+            </ng-container>
             <tr mat-header-row *matHeaderRowDef="masterColumns"></tr>
             <tr mat-row *matRowDef="let row; columns: masterColumns"></tr>
           </table>
@@ -604,6 +612,93 @@
     <div class="doc-actions">
       <button mat-button type="button" (click)="closeAdd()">Cancel</button>
       <button mat-raised-button color="primary" type="button" [disabled]="ssdSaving" (click)="saveAdd()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit incentive master activity -->
+<div class="doc-overlay" *ngIf="editRow" (click)="closeEdit()">
+  <div class="doc-box add-box" (click)="$event.stopPropagation()">
+    <div class="doc-header">
+      <div>
+        <h5 class="panel-title">Edit Incentive Activity</h5>
+        <div class="muted">
+          ID {{ editRow.id }} · {{ stateName(editRow.stateCode) || editRow.stateCode || '-' }} ·
+          {{ editRow.recordCount | number }} records
+        </div>
+      </div>
+      <button mat-icon-button type="button" (click)="closeEdit()"><mat-icon>close</mat-icon></button>
+    </div>
+    <mat-form-field [style.width]="'100%'">
+      <mat-label>Activity Name (code)</mat-label>
+      <input matInput required name="editName" [(ngModel)]="editForm.activityName" />
+      <mat-hint>Upper case, used by the FLW app (e.g. FULL_ANC). Changing it can stop this incentive.</mat-hint>
+    </mat-form-field>
+    <mat-form-field [style.width]="'100%'">
+      <mat-label>Description</mat-label>
+      <textarea matInput rows="2" name="editDesc" [(ngModel)]="editForm.description"></textarea>
+    </mat-form-field>
+    <div class="row">
+      <div class="col-xs-12 col-sm-6">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Group</mat-label>
+          <mat-select required name="editGroup" [(ngModel)]="editForm.groupName">
+            <mat-option *ngFor="let g of editGroups" [value]="g">{{ g }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Group Category</mat-label>
+          <input matInput name="editGroupCat" [(ngModel)]="editForm.groupCategoryName" />
+        </mat-form-field>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col-xs-12 col-sm-6">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Rate (₹)</mat-label>
+          <input matInput required type="number" min="0" name="editRate" [(ngModel)]="editForm.rate" />
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-6">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Payment Parameter</mat-label>
+          <input matInput name="editParam" [(ngModel)]="editForm.paymentParameter" placeholder="e.g. Per Case" />
+        </mat-form-field>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col-xs-12 col-sm-4">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>SSD Code</mat-label>
+          <input matInput type="number" min="0" name="editSsd" [(ngModel)]="editForm.stateActivityCode" />
+          <mat-hint>State activity code</mat-hint>
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-4">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>FMR Code</mat-label>
+          <input matInput name="editFmr" [(ngModel)]="editForm.fmrCode" />
+        </mat-form-field>
+      </div>
+      <div class="col-xs-12 col-sm-4">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Old FMR Code</mat-label>
+          <input matInput name="editFmrOld" [(ngModel)]="editForm.fmrCodeOld" />
+        </mat-form-field>
+      </div>
+    </div>
+    <div class="edit-flags">
+      <mat-checkbox name="editDefault" [(ngModel)]="editForm.isDefaultActivity">Default activity</mat-checkbox>
+      <mat-checkbox name="editDeleted" [(ngModel)]="editForm.isDeleted">Deleted</mat-checkbox>
+    </div>
+    <p class="hint-text">Only the fields you change are saved.</p>
+    <div class="doc-actions">
+      <button mat-button type="button" (click)="closeEdit()">Cancel</button>
+      <button mat-raised-button color="primary" type="button" [disabled]="editSaving" (click)="saveEdit()">
+        Save
+      </button>
     </div>
   </div>
 </div>
