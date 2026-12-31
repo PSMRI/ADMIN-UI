@@ -23,6 +23,20 @@ import { Component, OnInit } from '@angular/core';
 import { ChangeUsernameService } from 'src/app/core/services/ProviderAdminServices/change-username.service';
 import { ConfirmationDialogsService } from 'src/app/core/services/dialog/confirmation.service';
 import { SessionStorageService } from 'Common-UI/src/registrar/services/session-storage.service';
+import { SSD_DISTRICTS_SORTED } from 'src/app/core/constants/ssd-districts';
+
+/** An SSD ASHA / ANM / CHO already in AMRIT whose username is not yet their Employee ID. */
+interface SsdRenameRow {
+  kind: string;
+  name: string;
+  district: string;
+  facility: string;
+  userID: number;
+  currentUserName: string;
+  currentEmployeeId: string;
+  /** SSD id (ASHA MCTS id / ANM-CHO emp id): the new username and Employee ID. */
+  employeeId: string;
+}
 
 @Component({
   selector: 'app-change-username',
@@ -51,6 +65,18 @@ export class ChangeUsernameComponent implements OnInit {
   readonly maxContactLength = 12;
   readonly maxEmployeeIdLength = 20;
 
+  /* ---- users coming from SSD: username becomes the Employee ID ---- */
+  ssdSource: 'ASHA' | 'ANM' = 'ASHA';
+  readonly ssdAshaDistricts = SSD_DISTRICTS_SORTED;
+  ssdAnmDistricts: any[] = [];
+  ssdDistId: number | null = null;
+  ssdDistrictName = '';
+  ssdRows: SsdRenameRow[] = [];
+  ssdSearch = '';
+  ssdLoading = false;
+  ssdLoaded = false;
+  private readonly ssdPageSize = 500;
+
   constructor(
     private changeUsernameService: ChangeUsernameService,
     private alertService: ConfirmationDialogsService,
@@ -60,6 +86,152 @@ export class ChangeUsernameComponent implements OnInit {
   ngOnInit() {
     this.serviceProviderID = this.sessionstorage.getItem('service_providerID');
     this.getUserList();
+  }
+
+  setSsdSource(source: 'ASHA' | 'ANM') {
+    this.ssdSource = source;
+    this.ssdRows = [];
+    this.ssdLoaded = false;
+    if (source === 'ANM' && this.ssdAnmDistricts.length === 0) {
+      this.changeUsernameService.getSsdAnmDistricts().subscribe(
+        (res: any) => {
+          this.ssdAnmDistricts = res?.statusCode === 200 ? res.data?.districts || [] : [];
+          if (res?.statusCode !== 200) {
+            this.alertService.alert(res?.errorMessage || 'Unable to load SSD districts', 'error');
+          }
+        },
+        () => this.alertService.alert('Unable to load SSD districts', 'error'),
+      );
+    }
+  }
+
+  /** Loads every page of the SSD list of the district and keeps the users to rename. */
+  loadSsdUsers() {
+    const asha = this.ssdSource === 'ASHA';
+    if (asha ? !this.ssdDistId : !this.ssdDistrictName) {
+      this.alertService.alert('Select the SSD district', 'error');
+      return;
+    }
+    this.ssdRows = [];
+    this.ssdLoaded = false;
+    this.ssdLoading = true;
+    this.loadSsdPage(asha, 1);
+  }
+
+  private loadSsdPage(asha: boolean, page: number) {
+    const call = asha
+      ? this.changeUsernameService.getSsdAshaList(this.ssdDistId as number, page, this.ssdPageSize)
+      : this.changeUsernameService.getSsdAnmList(this.ssdDistrictName, page, this.ssdPageSize);
+    call.subscribe(
+      (res: any) => {
+        if (res?.statusCode !== 200 || !res.data) {
+          this.ssdLoading = false;
+          this.alertService.alert(res?.errorMessage || 'Unable to load the SSD list', 'error');
+          return;
+        }
+        const d = res.data;
+        for (const r of d.rows || []) {
+          const row = this.toRenameRow(r, asha);
+          if (row) this.ssdRows.push(row);
+        }
+        if (page < (d.totalPages || 1) && page < 50) {
+          this.loadSsdPage(asha, page + 1);
+        } else {
+          this.ssdLoading = false;
+          this.ssdLoaded = true;
+          this.ssdRows.sort((a, b) => a.name.localeCompare(b.name));
+        }
+      },
+      () => {
+        this.ssdLoading = false;
+        this.alertService.alert('Unable to load the SSD list', 'error');
+      },
+    );
+  }
+
+  /** Keeps SSD users already in AMRIT whose username (or Employee ID) is not their SSD id. */
+  private toRenameRow(r: any, asha: boolean): SsdRenameRow | null {
+    const id = String((asha ? r.mctsId : r.empId) || '').trim();
+    const userID = Number(r.existingUserId);
+    const userName = String(r.existingUserName || '').trim();
+    if (!id || !userID || !userName) return null;
+    const employeeId = String(r.existingEmployeeId || '').trim();
+    if (userName === id && employeeId === id) return null;
+    return {
+      kind: asha ? 'ASHA' : r.designation || r.ssdDesignation || 'ANM / CHO',
+      name: (asha ? r.ashaName : r.name) || r.existingName || '',
+      district: r.districtName || '',
+      facility: asha ? r.healthSubfacility || r.healthFacility || '' : r.facilityName || '',
+      userID: userID,
+      currentUserName: userName,
+      currentEmployeeId: employeeId,
+      employeeId: id,
+    };
+  }
+
+  get ssdFiltered(): SsdRenameRow[] {
+    const q = (this.ssdSearch || '').trim().toLowerCase();
+    if (!q) return this.ssdRows;
+    return this.ssdRows.filter((r) =>
+      [r.name, r.currentUserName, r.employeeId, r.facility].some((v) =>
+        (v || '').toLowerCase().includes(q),
+      ),
+    );
+  }
+
+  /** Puts the SSD user in the form: old username selected, new username = Employee ID. */
+  selectSsdRow(r: SsdRenameRow) {
+    let option = (this.userNamesList || []).find((u: any) => Number(u.userID) === r.userID);
+    if (!option) {
+      option = { userID: r.userID, userName: r.currentUserName };
+      this.userNamesList = [option, ...(this.userNamesList || [])];
+    }
+    this.user = option;
+    this.onSelectionChange();
+    this.currentEmployeeId = r.currentEmployeeId;
+    this.updateContactFields = false;
+    this.newUserName = r.currentUserName === r.employeeId ? '' : r.employeeId;
+    this.newEmployeeId = r.currentEmployeeId === r.employeeId ? '' : r.employeeId;
+    this.checkUserNameAvailability();
+    this.checkEmployeeIdAvailability();
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  }
+
+  /** One click: username and Employee ID become the SSD id. */
+  updateSsdRow(r: SsdRenameRow) {
+    const request = {
+      userID: r.userID,
+      oldUserName: r.currentUserName,
+      newUserName: r.currentUserName === r.employeeId ? null : r.employeeId,
+      newEmployeeId: r.currentEmployeeId === r.employeeId ? null : r.employeeId,
+      updateContactFields: false,
+    };
+    if (request.newUserName && request.newUserName.length > this.maxUserNameLength) {
+      this.alertService.alert(`Employee ID ${r.employeeId} is longer than ${this.maxUserNameLength} characters`, 'error');
+      return;
+    }
+    this.currentEmployeeId = r.currentEmployeeId;
+    this.alertService.confirm('Confirm', this.confirmMessage(request)).subscribe((accept: any) => {
+      if (!accept) return;
+      this.submitting = true;
+      this.changeUsernameService.renameUsername(request).subscribe(
+        (response: any) => {
+          this.submitting = false;
+          if (response?.statusCode && response.statusCode !== 200) {
+            this.alertService.alert(response.errorMessage || 'Update failed', 'error');
+            return;
+          }
+          this.alertService.alert(`${r.name}: username is now ${r.employeeId}`, 'success');
+          this.ssdRows = this.ssdRows.filter((x) => x !== r);
+          this.currentEmployeeId = '';
+          this.getUserList();
+        },
+        (err: any) => {
+          this.submitting = false;
+          this.alertService.alert(err?.errorMessage || err?.error?.errorMessage || 'Update failed', 'error');
+        },
+      );
+    });
   }
 
   getUserList() {
