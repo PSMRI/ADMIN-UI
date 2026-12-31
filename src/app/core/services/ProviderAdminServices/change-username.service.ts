@@ -20,7 +20,7 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ConfigService } from '../config/config.service';
 
@@ -72,5 +72,29 @@ export class ChangeUsernameService {
 
   renameUsername(renameObject: any): Observable<any> {
     return this.http.post(this.renameUsernameUrl, renameObject);
+  }
+
+  /** SSD ASHAs of a district page, compared with m_User (existingUserName / existingEmployeeId). */
+  getSsdAshaList(distId: number, page: number, limit: number): Observable<any> {
+    const params = new HttpParams()
+      .set('distId', String(distId))
+      .set('page', String(page))
+      .set('limit', String(limit));
+    return this.http.get(this.adminBaseUrl + 'ssd/asha/list', { params });
+  }
+
+  /** Districts in the SSD ANM / CHO list. */
+  getSsdAnmDistricts(): Observable<any> {
+    return this.http.get(this.adminBaseUrl + 'ssd/anm/districts');
+  }
+
+  /** SSD ANMs / CHOs of a district page, compared with m_User. */
+  getSsdAnmList(districtName: string, page: number, limit: number): Observable<any> {
+    const params = new HttpParams()
+      .set('districtName', districtName)
+      .set('designation', 'ALL')
+      .set('page', String(page))
+      .set('limit', String(limit));
+    return this.http.get(this.adminBaseUrl + 'ssd/anm/list', { params });
   }
 }

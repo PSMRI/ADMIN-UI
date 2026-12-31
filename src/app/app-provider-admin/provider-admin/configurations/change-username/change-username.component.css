@@ -13,3 +13,63 @@
 .m-l-10 {
   margin-left: 10px;
 }
+
+
+.ssd-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  background: #fff;
+}
+
+.ssd-title {
+  margin: 0 0 4px 0;
+  font-weight: 600;
+}
+
+.ssd-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.ssd-field {
+  width: 220px;
+}
+
+.ssd-table-wrap {
+  max-height: 360px;
+  overflow: auto;
+  margin-top: 8px;
+}
+
+.ssd-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ssd-table th,
+.ssd-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #eef0f3;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ssd-table th {
+  position: sticky;
+  top: 0;
+  background: #f8fafc;
+}
+
+.ssd-selected {
+  background: #eef6ff;
+}
+
+.ssd-actions button {
+  margin-right: 6px;
+}

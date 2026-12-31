@@ -9,6 +9,78 @@
       </p>
     </div>
 
+    <div class="col-xs-12 m-t-10">
+      <div class="ssd-card">
+        <h5 class="ssd-title">Users from SSD (ASHA / ANM / CHO)</h5>
+        <p class="screen-note">
+          SSD users already in AMRIT whose username is not their Employee ID. Select one to fill the form
+          below (new username = Employee ID), or update it here directly.
+        </p>
+        <div class="ssd-filters">
+          <mat-button-toggle-group [value]="ssdSource" (change)="setSsdSource($event.value)">
+            <mat-button-toggle value="ASHA">ASHA</mat-button-toggle>
+            <mat-button-toggle value="ANM">ANM / CHO</mat-button-toggle>
+          </mat-button-toggle-group>
+          <mat-form-field class="ssd-field" *ngIf="ssdSource === 'ASHA'">
+            <mat-label>SSD District</mat-label>
+            <mat-select [(ngModel)]="ssdDistId" name="ssdDistId">
+              <mat-option *ngFor="let d of ssdAshaDistricts" [value]="d.id">{{ d.name }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field class="ssd-field" *ngIf="ssdSource === 'ANM'">
+            <mat-label>SSD District</mat-label>
+            <mat-select [(ngModel)]="ssdDistrictName" name="ssdDistrictName">
+              <mat-option *ngFor="let d of ssdAnmDistricts" [value]="d.districtName">
+                {{ d.districtName }}{{ d.anm != null ? " — " + d.anm + " ANM · " + d.cho + " CHO" : "" }}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+          <button mat-raised-button color="primary" (click)="loadSsdUsers()" [disabled]="ssdLoading">
+            Load users
+          </button>
+          <mat-form-field class="ssd-field" *ngIf="ssdRows.length">
+            <mat-label>Search</mat-label>
+            <input matInput [(ngModel)]="ssdSearch" name="ssdSearch" autocomplete="off" />
+          </mat-form-field>
+        </div>
+        <mat-progress-bar *ngIf="ssdLoading" mode="indeterminate"></mat-progress-bar>
+        <div class="ssd-table-wrap" *ngIf="ssdLoaded">
+          <table class="ssd-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Facility</th>
+                <th>Current Username</th>
+                <th>Current Employee ID</th>
+                <th>New Username (Employee ID)</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let r of ssdFiltered" [class.ssd-selected]="user?.userID === r.userID">
+                <td>{{ r.name }}</td>
+                <td>{{ r.kind }}</td>
+                <td>{{ r.facility }}</td>
+                <td>{{ r.currentUserName }}</td>
+                <td>{{ r.currentEmployeeId || "Not set" }}</td>
+                <td><strong>{{ r.employeeId }}</strong></td>
+                <td class="ssd-actions">
+                  <button mat-button color="primary" (click)="selectSsdRow(r)">Select</button>
+                  <button mat-stroked-button color="primary" (click)="updateSsdRow(r)" [disabled]="submitting">Update</button>
+                </td>
+              </tr>
+              <tr *ngIf="!ssdFiltered.length">
+                <td colspan="7" class="screen-note">
+                  {{ ssdRows.length ? "No user matches the search" : "Every SSD user of this district in AMRIT already has the Employee ID as username" }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3 m-t-10">
       <mat-form-field [style.width]="'100%'">
         <mat-label>Select User</mat-label>
